@@ -1,0 +1,37 @@
+import { QueryClient } from "@tanstack/react-query";
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      gcTime: 5 * 60_000,
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+    mutations: {
+      retry: 0,
+    },
+  },
+});
+
+/**
+ * Query key factory — keeps every feature's keys namespaced by company so a
+ * company switch (future multi-company support) can invalidate a whole slice
+ * of the cache in one call. See architecture plan §11 and §17.
+ */
+export const queryKeys = {
+  all: (companyId: string) => [companyId] as const,
+  vehicles: (companyId: string) => [companyId, "vehicles"] as const,
+  vehicle: (companyId: string, vehicleId: string) => [companyId, "vehicles", vehicleId] as const,
+  inspections: (companyId: string) => [companyId, "inspections"] as const,
+  inspection: (companyId: string, inspectionId: string) =>
+    [companyId, "inspections", inspectionId] as const,
+  workOrders: (companyId: string) => [companyId, "work-orders"] as const,
+  breakdowns: (companyId: string) => [companyId, "breakdowns"] as const,
+  damageReports: (companyId: string) => [companyId, "damage-reports"] as const,
+  users: (companyId: string) => [companyId, "users"] as const,
+  invitations: (companyId: string) => [companyId, "invitations"] as const,
+  notifications: (companyId: string, userId: string) =>
+    [companyId, "notifications", userId] as const,
+  auditLog: (companyId: string) => [companyId, "audit-log"] as const,
+};
