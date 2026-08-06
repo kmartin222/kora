@@ -11,9 +11,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import type { MembershipWithRelations } from "@/features/users/api/memberships";
 import { supabase } from "@/lib/supabase/client";
 import { ROLE_LABELS, ROLES } from "@/types/domain";
-import type { Profile } from "@/types/database";
+import type { UserProfile } from "@/types/database";
 
 const loginSchema = z.object({
   email: z.string().min(1, "Email is required").email("Enter a valid email address"),
@@ -22,19 +23,52 @@ const loginSchema = z.object({
 
 type LoginValues = z.infer<typeof loginSchema>;
 
-function makeDevProfile(role: (typeof ROLES)[number]): Profile {
-  return {
+function makeDevPreview(role: (typeof ROLES)[number]): { profile: UserProfile; membership: MembershipWithRelations } {
+  const now = new Date().toISOString();
+  const profile: UserProfile = {
     id: `dev-${role}`,
-    company_id: "dev-company",
-    role,
-    status: "active",
-    full_name: `Preview ${ROLE_LABELS[role]}`,
+    first_name: "Preview",
+    middle_name: null,
+    last_name: ROLE_LABELS[role],
+    preferred_name: null,
     email: `${role}@preview.fleetguard.dev`,
     phone: null,
     avatar_url: null,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    status: "active",
+    preferred_language: "en",
+    timezone: "America/Los_Angeles",
+    created_at: now,
+    updated_at: now,
+    created_by: null,
+    updated_by: null,
+    deleted_at: null,
+    full_name: `Preview ${ROLE_LABELS[role]}`,
   };
+  const membership: MembershipWithRelations = {
+    id: `dev-membership-${role}`,
+    user_id: profile.id,
+    company_id: "dev-company",
+    role_id: `dev-role-${role}`,
+    status: "active",
+    primary_location_id: null,
+    invited_by: null,
+    approved_by: null,
+    approved_at: now,
+    suspended_by: null,
+    suspended_at: null,
+    suspension_reason: null,
+    terminated_by: null,
+    terminated_at: null,
+    created_at: now,
+    updated_at: now,
+    created_by: null,
+    updated_by: null,
+    deleted_at: null,
+    user_profiles: profile,
+    user_roles: { id: `dev-role-${role}`, code: role, name: ROLE_LABELS[role] },
+    company_locations: null,
+  };
+  return { profile, membership };
 }
 
 function LoginPage() {
@@ -126,7 +160,8 @@ function LoginPage() {
                       size="sm"
                       className="h-auto min-h-10 py-2 text-xs whitespace-normal"
                       onClick={() => {
-                        previewRoleForDev(makeDevProfile(role));
+                        const { profile, membership } = makeDevPreview(role);
+                        previewRoleForDev(profile, membership);
                         navigate("/", { replace: true });
                       }}
                     >

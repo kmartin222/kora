@@ -9,13 +9,36 @@ interface RoleGuardProps {
   allowedRoles: Role[];
 }
 
+const STATUS_COPY: Partial<Record<string, { title: string; description: string }>> = {
+  pending_approval: {
+    title: "Your account is awaiting approval",
+    description: "A company administrator needs to approve your access request before you can use FleetGuard.",
+  },
+  invited: {
+    title: "Finish setting up your account",
+    description: "Check your email for an invitation link to finish setting up your account.",
+  },
+  suspended: {
+    title: "Your account has been suspended",
+    description: "Contact your company administrator if you believe this is a mistake.",
+  },
+  terminated: {
+    title: "This account no longer has access",
+    description: "Contact your company administrator if you believe this is a mistake.",
+  },
+  rejected: {
+    title: "Your access request was declined",
+    description: "Contact your company administrator for more information.",
+  },
+};
+
 /**
  * Route-level access control for the UI layer only — the real boundary is
- * Postgres Row Level Security (architecture plan §7). This exists so a user
+ * Postgres Row Level Security (see docs/RLS_MODEL.md). This exists so a user
  * never lands on a broken or nonsensical screen for their role.
  */
 function RoleGuard({ allowedRoles }: RoleGuardProps) {
-  const { status, profile, role } = useAuth();
+  const { status, membershipStatus, role } = useAuth();
   const location = useLocation();
 
   if (status === "loading") {
@@ -32,19 +55,25 @@ function RoleGuard({ allowedRoles }: RoleGuardProps) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
-  if (profile && profile.status !== "active") {
+  if (membershipStatus && membershipStatus !== "active") {
+    const copy = STATUS_COPY[membershipStatus] ?? {
+      title: "Your account is not active",
+      description: "Contact your company administrator for help.",
+    };
     return (
-      <PageContainer title="Account pending">
+      <PageContainer title="Account access">
+        <WarningBanner variant="info" title={copy.title} description={copy.description} />
+      </PageContainer>
+    );
+  }
+
+  if (!membershipStatus) {
+    return (
+      <PageContainer title="No company access">
         <WarningBanner
           variant="info"
-          title={
-            profile.status === "pending_approval"
-              ? "Your account is awaiting approval"
-              : profile.status === "invited"
-                ? "Finish setting up your account"
-                : "Your account is not active"
-          }
-          description="A company administrator needs to approve access before you can use FleetGuard. Check back soon or contact your office."
+          title="You're not connected to a company yet"
+          description="Ask your fleet administrator for an invitation, or request access with a company invitation code."
         />
       </PageContainer>
     );

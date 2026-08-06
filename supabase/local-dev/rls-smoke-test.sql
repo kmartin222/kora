@@ -81,9 +81,9 @@ declare v_own int; v_other int;
 begin
   select count(*) into v_own from vehicles where company_id = 'a0000000-0000-0000-0000-000000000001';
   select count(*) into v_other from vehicles where company_id = '90000000-0000-0000-0000-000000000001';
-  if v_own <> 5 then raise exception 'FAIL: Marcus should see 5 vehicles in his own company, saw %', v_own; end if;
+  if v_own <> 6 then raise exception 'FAIL: Marcus should see 6 vehicles in his own company, saw %', v_own; end if;
   if v_other <> 0 then raise exception 'FAIL: Marcus should see 0 vehicles in the rival company, saw %', v_other; end if;
-  raise notice 'PASS: driver sees own company''s 5 vehicles, 0 of the rival company''s';
+  raise notice 'PASS: driver sees own company''s 6 vehicles, 0 of the rival company''s';
 end $$;
 
 select set_config('request.jwt.claim.sub', '90000000-0000-0000-0000-000000000002', false),
@@ -348,6 +348,89 @@ begin
   select auth_user_in_company('a0000000-0000-0000-0000-000000000001') into v_has_access;
   if not v_has_access then raise exception 'FAIL: approved walk-in still has no company access'; end if;
   raise notice 'PASS: after admin approval, the walk-in applicant has company access';
+end $$;
+
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- Test 11: sensitive HR/license/certification data — visible to the
+-- employee themselves and to leadership, invisible peer-to-peer.
+-- ---------------------------------------------------------------------------
+set role authenticated;
+
+-- Ray (dispatcher, a peer — neither Marcus nor leadership) should see none
+-- of Marcus's license info or Denise's certifications.
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000003', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000003","email":"dispatcher@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_driver_rows int; v_cert_rows int; v_employee_rows int;
+begin
+  select count(*) into v_driver_rows from driver_details where membership_id = 'c0000000-0000-0000-0000-000000000001';
+  select count(*) into v_cert_rows from mechanic_certifications where membership_id = 'c0000000-0000-0000-0000-000000000002';
+  select count(*) into v_employee_rows from employee_details where membership_id = 'c0000000-0000-0000-0000-000000000001';
+  if v_driver_rows <> 0 then raise exception 'FAIL: a peer dispatcher can see Marcus''s driver_details'; end if;
+  if v_cert_rows <> 0 then raise exception 'FAIL: a peer dispatcher can see Denise''s mechanic_certifications'; end if;
+  if v_employee_rows <> 0 then raise exception 'FAIL: a peer dispatcher can see Marcus''s employee_details (emergency contact, etc.)'; end if;
+  raise notice 'PASS: a peer employee cannot see another employee''s license/certification/HR data';
+end $$;
+
+-- Marcus himself can see his own driver_details.
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000001', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000001","email":"driver@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_count int;
+begin
+  select count(*) into v_count from driver_details where membership_id = 'c0000000-0000-0000-0000-000000000001';
+  if v_count <> 1 then raise exception 'FAIL: Marcus cannot see his own driver_details'; end if;
+  raise notice 'PASS: an employee can see their own sensitive profile data';
+end $$;
+
+-- Priya (supervisor) can see everyone's — and can write it (e.g. correcting
+-- Marcus's license expiration), while Marcus himself cannot self-edit it.
+do $$
+declare v_updated int;
+begin
+  update driver_details set license_expires_on = '2030-01-01' where membership_id = 'c0000000-0000-0000-0000-000000000001';
+  get diagnostics v_updated = row_count;
+  if v_updated <> 0 then raise exception 'FAIL: a driver was able to edit their own driver_details'; end if;
+  raise notice 'PASS: a driver cannot self-edit their own license/certification data (RLS matched 0 rows)';
+end $$;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000004', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000004","email":"supervisor@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_updated int; v_visible int;
+begin
+  update driver_details set license_expires_on = '2030-01-01' where membership_id = 'c0000000-0000-0000-0000-000000000001';
+  get diagnostics v_updated = row_count;
+  if v_updated <> 1 then raise exception 'FAIL: supervisor could not correct a driver''s license data'; end if;
+
+  select count(*) into v_visible from mechanic_certifications where company_id = 'a0000000-0000-0000-0000-000000000001';
+  if v_visible = 0 then raise exception 'FAIL: supervisor should see mechanic_certifications company-wide'; end if;
+
+  raise notice 'PASS: supervisor can view and correct company members'' sensitive profile data (% certs visible)', v_visible;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Test 12: reset_employee_invitation() revokes the old token and issues a
+-- fresh one, and only a company_admin may call it.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000005', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000005","email":"admin@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_new_id uuid; v_token text; v_old_status invitation_status;
+begin
+  select invitation_id, token into v_new_id, v_token from reset_employee_invitation('30000000-0000-0000-0000-000000000001');
+  select status into v_old_status from employee_invitations where id = '30000000-0000-0000-0000-000000000001';
+  if v_old_status <> 'revoked' then raise exception 'FAIL: reset_employee_invitation did not revoke the old invitation'; end if;
+  if v_new_id is null or v_new_id = '30000000-0000-0000-0000-000000000001' then
+    raise exception 'FAIL: reset_employee_invitation did not create a distinct new invitation';
+  end if;
+  raise notice 'PASS: reset_employee_invitation revokes the old token and issues a fresh one';
 end $$;
 
 reset role;

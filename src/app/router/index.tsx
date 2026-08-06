@@ -12,7 +12,9 @@ import { PostTripInspectionPage } from "@/pages/driver/post-trip-inspection";
 import { PreTripInspectionPage } from "@/pages/driver/pre-trip-inspection";
 import { AdminAuditLogPage } from "@/pages/admin/audit-log";
 import { AdminCompanyPage } from "@/pages/admin/company";
+import { EmployeeDetailPage } from "@/pages/admin/employee-detail";
 import { AdminInspectionTemplatesPage } from "@/pages/admin/inspection-templates";
+import { AdminUserCreatePage } from "@/pages/admin/user-create";
 import { AdminUserInvitePage } from "@/pages/admin/user-invite";
 import { AdminUsersPage } from "@/pages/admin/users";
 import { AdminVehiclesPage } from "@/pages/admin/vehicles";
@@ -98,6 +100,8 @@ export const router = createBrowserRouter([
           { path: "company", element: <AdminCompanyPage /> },
           { path: "users", element: <AdminUsersPage /> },
           { path: "users/invite", element: <AdminUserInvitePage /> },
+          { path: "users/create", element: <AdminUserCreatePage /> },
+          { path: "users/:membershipId", element: <EmployeeDetailPage /> },
           { path: "vehicles", element: <AdminVehiclesPage /> },
           { path: "inspection-templates", element: <AdminInspectionTemplatesPage /> },
           { path: "audit-log", element: <AdminAuditLogPage /> },

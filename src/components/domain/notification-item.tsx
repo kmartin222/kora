@@ -2,6 +2,7 @@ import {
   ClipboardCheckIcon,
   FlagIcon,
   type LucideIcon,
+  MessageSquareIcon,
   ShieldAlertIcon,
   TriangleAlertIcon,
   UserPlusIcon,
@@ -16,8 +17,11 @@ const TYPE_ICON: Record<NotificationType, LucideIcon> = {
   work_order_updated: ClipboardCheckIcon,
   damage_review_needed: ShieldAlertIcon,
   inspection_flagged: FlagIcon,
+  defect_reported: FlagIcon,
+  service_call_updated: WrenchIcon,
   invitation_received: UserPlusIcon,
   approval_needed: UserPlusIcon,
+  comment_added: MessageSquareIcon,
 };
 
 interface NotificationItemProps {

@@ -1,53 +1,64 @@
-import { ActivityTimeline } from "@/components/domain/activity-timeline";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/app/providers/auth-provider";
+import { DataTable } from "@/components/domain/data-table";
+import { ErrorMessage } from "@/components/domain/error-message";
+import { TableSkeleton } from "@/components/domain/loading-skeleton";
 import { PageContainer } from "@/components/layout/page-container";
-import { Card, CardContent } from "@/components/ui/card";
-import { CheckIcon, ShieldAlertIcon, UserPlusIcon, WrenchIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { fetchCompanyAuditLog } from "@/features/users/api/company-audit-log";
+import { queryKeys } from "@/lib/query/query-client";
 
 function AdminAuditLogPage() {
+  const { companyId } = useAuth();
+  const {
+    data: entries,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.auditLog(companyId ?? ""),
+    queryFn: () => fetchCompanyAuditLog(companyId as string),
+    enabled: !!companyId,
+  });
+
   return (
     <PageContainer title="Audit Log" description="An immutable record of every sensitive action in your account">
-      <Card>
-        <CardContent>
-          <ActivityTimeline
-            events={[
-              {
-                id: "1",
-                title: "Damage report DR-84 confirmed",
-                description: "Priya Shah confirmed damage on Unit 209 after reviewing photo evidence",
-                actorName: "Priya Shah (Supervisor)",
-                timestamp: "Today, 9:14 AM",
-                icon: ShieldAlertIcon,
-                tone: "warning",
-              },
-              {
-                id: "2",
-                title: "Work order WO-1042 assigned",
-                description: "Assigned to Denise Park",
-                actorName: "Ray Alvarez (Dispatcher)",
-                timestamp: "Today, 8:02 AM",
-                icon: WrenchIcon,
-              },
-              {
-                id: "3",
-                title: "Employee invited",
-                description: "Kevin Ortiz invited as Driver",
-                actorName: "You",
-                timestamp: "Yesterday, 3:40 PM",
-                icon: UserPlusIcon,
-              },
-              {
-                id: "4",
-                title: "Pre-trip inspection reviewed",
-                description: "Unit 209 — no defects found",
-                actorName: "Priya Shah (Supervisor)",
-                timestamp: "Yesterday, 11:05 AM",
-                icon: CheckIcon,
-                tone: "success",
-              },
-            ]}
-          />
-        </CardContent>
-      </Card>
+      {isLoading ? (
+        <TableSkeleton />
+      ) : isError ? (
+        <ErrorMessage onRetry={() => void refetch()} />
+      ) : (
+        <DataTable
+          data={entries ?? []}
+          getRowId={(row) => row.id}
+          getSearchValue={(row) => `${row.entity_type} ${row.action} ${row.user_profiles?.first_name ?? ""} ${row.user_profiles?.last_name ?? ""}`}
+          searchPlaceholder="Search the audit log…"
+          emptyTitle="No activity recorded yet"
+          columns={[
+            {
+              key: "created_at",
+              header: "When",
+              render: (row) => new Date(row.created_at).toLocaleString(),
+            },
+            {
+              key: "actor",
+              header: "Who",
+              render: (row) => (row.user_profiles ? `${row.user_profiles.first_name} ${row.user_profiles.last_name}` : "System"),
+            },
+            { key: "action", header: "Action", render: (row) => <Badge variant="outline">{row.action}</Badge> },
+            {
+              key: "entity_type",
+              header: "Record type",
+              render: (row) => row.entity_type.replace(/_/g, " "),
+            },
+            {
+              key: "entity_id",
+              header: "Record",
+              render: (row) => <span className="font-mono text-xs">{row.entity_id?.slice(0, 8) ?? "—"}</span>,
+            },
+          ]}
+        />
+      )}
     </PageContainer>
   );
 }

@@ -1,49 +1,67 @@
 import { useAuth } from "@/app/providers/auth-provider";
+import { StatusBadge } from "@/components/domain/status-badge";
+import { CardListSkeleton } from "@/components/domain/loading-skeleton";
 import { PageContainer } from "@/components/layout/page-container";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { AvatarUpload } from "@/features/users/components/avatar-upload";
+import { DriverDetailsReadOnly } from "@/features/users/components/driver-details-section";
+import { EmergencyContactSection } from "@/features/users/components/emergency-contact-section";
+import { GeneralInfoSection } from "@/features/users/components/general-info-section";
+import { MechanicDetailsReadOnly } from "@/features/users/components/mechanic-details-section";
+import { useEmployeeProfileBundle, useSupervisorCandidates } from "@/features/users/hooks/use-employees";
 import { ROLE_LABELS } from "@/types/domain";
 
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
-}
-
 function ProfileSettingsPage() {
-  const { profile } = useAuth();
+  const { profile, membership, role, companyId, refetchMemberships } = useAuth();
+  const { data: bundle, isLoading } = useEmployeeProfileBundle(membership?.id);
+  const { data: supervisors = [] } = useSupervisorCandidates(companyId);
+
+  if (!profile || !membership) {
+    return (
+      <PageContainer title="Profile & Settings">
+        <CardListSkeleton />
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer title="Profile & Settings" description="Your account details">
       <Card>
         <CardHeader className="flex-row items-center gap-4">
-          <Avatar className="size-14">
-            <AvatarFallback className="text-lg">{profile ? initials(profile.full_name) : "?"}</AvatarFallback>
-          </Avatar>
-          <div>
-            <CardTitle>{profile?.full_name ?? "—"}</CardTitle>
-            <p className="text-sm text-muted-foreground">{profile ? ROLE_LABELS[profile.role] : ""}</p>
+          <AvatarUpload profile={profile} onUploaded={() => void refetchMemberships()} />
+          <div className="space-y-1">
+            <p className="text-lg font-semibold text-foreground">
+              {profile.first_name} {profile.last_name}
+            </p>
+            <div className="flex items-center gap-2">
+              {role && <span className="text-sm text-muted-foreground">{ROLE_LABELS[role]}</span>}
+              <StatusBadge status={membership.status} />
+            </div>
           </div>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="profile-name">Full name</Label>
-            <Input id="profile-name" defaultValue={profile?.full_name ?? ""} disabled />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="profile-email">Email</Label>
-            <Input id="profile-email" defaultValue={profile?.email ?? ""} disabled />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="profile-phone">Phone</Label>
-            <Input id="profile-phone" defaultValue={profile?.phone ?? ""} placeholder="Not set" disabled />
-          </div>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">
+            Role, employment status, and location are managed by your fleet administrator.
+          </p>
         </CardContent>
       </Card>
-      <Button disabled className="w-fit">
-        Save changes
-      </Button>
+
+      {isLoading ? (
+        <CardListSkeleton />
+      ) : (
+        <>
+          <GeneralInfoSection
+            profile={profile}
+            membership={membership}
+            employeeDetail={bundle?.employeeDetail ?? null}
+            canEditAdminFields={false}
+            supervisorOptions={supervisors}
+          />
+          <EmergencyContactSection membership={membership} employeeDetail={bundle?.employeeDetail ?? null} />
+          {role === "driver" && <DriverDetailsReadOnly detail={bundle?.driverDetail ?? null} />}
+          {role === "mechanic" && <MechanicDetailsReadOnly detail={bundle?.mechanicDetail ?? null} />}
+        </>
+      )}
     </PageContainer>
   );
 }

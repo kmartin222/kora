@@ -3,13 +3,13 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/domain/status-badge";
 import { ROLE_LABELS } from "@/types/domain";
-import type { ProfileStatus, Role } from "@/types/domain";
+import type { MembershipStatus, Role } from "@/types/domain";
 import { cn } from "@/lib/utils";
 
 interface EmployeeCardProps {
   fullName: string;
   role: Role;
-  status: ProfileStatus;
+  status: MembershipStatus;
   email: string;
   phone?: string | null;
   onClick?: () => void;

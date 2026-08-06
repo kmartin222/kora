@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { displayName, initials } from "@/lib/format";
 import { ROLE_LABELS } from "@/types/domain";
 
 // Demo notifications so the bell and its dropdown are reviewable before the
@@ -39,17 +40,8 @@ const SAMPLE_NOTIFICATIONS = [
   },
 ];
 
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
-
 function AppHeader() {
-  const { profile, signOut } = useAuth();
+  const { profile, role, signOut } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const unreadCount = SAMPLE_NOTIFICATIONS.filter((n) => !n.isRead).length;
 
@@ -107,13 +99,11 @@ function AppHeader() {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="gap-2 px-2" aria-label="Account menu">
               <Avatar className="size-8">
-                <AvatarFallback>{profile ? initials(profile.full_name) : "?"}</AvatarFallback>
+                <AvatarFallback>{profile ? initials(profile) : "?"}</AvatarFallback>
               </Avatar>
               <span className="hidden text-left text-sm leading-tight sm:block">
-                <span className="block font-semibold text-foreground">{profile?.full_name ?? "Signed out"}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {profile ? ROLE_LABELS[profile.role] : ""}
-                </span>
+                <span className="block font-semibold text-foreground">{profile ? displayName(profile) : "Signed out"}</span>
+                <span className="block text-xs text-muted-foreground">{role ? ROLE_LABELS[role] : ""}</span>
               </span>
             </Button>
           </DropdownMenuTrigger>

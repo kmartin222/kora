@@ -4,7 +4,7 @@ import type {
   DamageReviewDecision,
   DefectStatus,
   InspectionStatus,
-  ProfileStatus,
+  MembershipStatus,
   VehicleStatus,
   WorkOrderStatus,
 } from "@/types/domain";
@@ -16,7 +16,7 @@ type KnownStatus =
   | BreakdownStatus
   | DefectStatus
   | DamageReviewDecision
-  | ProfileStatus;
+  | MembershipStatus;
 
 type BadgeVariant = "success" | "warning" | "destructive" | "info" | "secondary" | "outline";
 
@@ -54,10 +54,11 @@ const STATUS_CONFIG: Record<string, { label: string; variant: BadgeVariant }> = 
   disputed: { label: "Disputed", variant: "warning" },
   dismissed: { label: "Dismissed", variant: "secondary" },
 
-  // Profile
+  // Membership (employment status)
   invited: { label: "Invited", variant: "secondary" },
   pending_approval: { label: "Pending Approval", variant: "warning" },
   suspended: { label: "Suspended", variant: "destructive" },
+  terminated: { label: "Terminated", variant: "destructive" },
   rejected: { label: "Rejected", variant: "destructive" },
 };
 

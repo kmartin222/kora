@@ -1,10 +1,58 @@
 /**
- * Shared domain vocabulary. These unions are the single source of truth for
- * role names, statuses, and severities used across RLS policies (mirrored in
- * SQL), the permission matrix, and every feature module — changing a value
- * here is a schema-affecting decision, not just a UI tweak.
+ * App-facing domain vocabulary. The underlying string unions are re-exported
+ * from `./database` (generated from the live schema — see
+ * supabase/local-dev/regenerate-types.sh) so these can never silently drift
+ * from what Postgres actually enforces; this file's job is runtime const
+ * arrays for iteration (`ROLES.map(...)`) and UI-facing labels, not
+ * redefining the values themselves. The `satisfies readonly X[]` checks
+ * below mean adding an enum value in a migration without updating the
+ * matching array here is a compile error, not a silent gap.
  */
 
+import type {
+  AiReviewStatus,
+  BreakdownStatus,
+  CheckResult,
+  CdlStatus,
+  DamageReviewDecision,
+  DefectStatus,
+  DriverOperationalStatus,
+  InspectionCategory,
+  InspectionStatus,
+  InvitationStatus,
+  MembershipStatus,
+  NotificationType,
+  SeverityLevel,
+  ShiftType,
+  TrainingStatus,
+  UserRoleCode,
+  VehicleStatus,
+  VehicleType,
+  WorkOrderStatus,
+} from "./database";
+
+export type {
+  AiReviewStatus,
+  BreakdownStatus,
+  CheckResult,
+  CdlStatus,
+  DamageReviewDecision,
+  DefectStatus,
+  DriverOperationalStatus,
+  InspectionCategory,
+  InspectionStatus,
+  InvitationStatus,
+  MembershipStatus,
+  NotificationType,
+  SeverityLevel as Severity,
+  ShiftType,
+  TrainingStatus,
+  VehicleStatus,
+  VehicleType,
+  WorkOrderStatus,
+};
+
+export type Role = UserRoleCode;
 export const ROLES = [
   "driver",
   "mechanic",
@@ -12,43 +60,67 @@ export const ROLES = [
   "supervisor",
   "company_admin",
   "super_admin",
-] as const;
-export type Role = (typeof ROLES)[number];
+] as const satisfies readonly Role[];
 
-export const PROFILE_STATUSES = [
+/** A user's account lifecycle within one company — see user_company_memberships.status. */
+export const MEMBERSHIP_STATUSES = [
   "invited",
   "pending_approval",
   "active",
   "suspended",
+  "terminated",
   "rejected",
-] as const;
-export type ProfileStatus = (typeof PROFILE_STATUSES)[number];
+] as const satisfies readonly MembershipStatus[];
 
-export const INVITATION_STATUSES = ["pending", "accepted", "revoked", "expired"] as const;
-export type InvitationStatus = (typeof INVITATION_STATUSES)[number];
+export const INVITATION_STATUSES = [
+  "pending",
+  "accepted",
+  "revoked",
+  "expired",
+] as const satisfies readonly InvitationStatus[];
 
-export const VEHICLE_STATUSES = ["active", "in_shop", "out_of_service", "retired"] as const;
-export type VehicleStatus = (typeof VEHICLE_STATUSES)[number];
+export const VEHICLE_STATUSES = [
+  "active",
+  "in_shop",
+  "out_of_service",
+  "retired",
+] as const satisfies readonly VehicleStatus[];
 
+export const VEHICLE_TYPES = [
+  "street_sweeper",
+  "support_truck",
+  "pickup",
+  "trailer",
+  "other",
+] as const satisfies readonly VehicleType[];
+
+/** Driver-facing inspection type — deliberately excludes 'mechanical' (see InspectionCategory). */
 export const INSPECTION_TYPES = ["pre_trip", "post_trip"] as const;
 export type InspectionType = (typeof INSPECTION_TYPES)[number];
+
+export const INSPECTION_CATEGORIES = [
+  "pre_trip",
+  "post_trip",
+  "mechanical",
+] as const satisfies readonly InspectionCategory[];
 
 export const INSPECTION_STATUSES = [
   "in_progress",
   "submitted",
   "flagged",
   "reviewed",
-] as const;
-export type InspectionStatus = (typeof INSPECTION_STATUSES)[number];
+] as const satisfies readonly InspectionStatus[];
 
-export const CHECK_RESULTS = ["pass", "fail", "not_applicable"] as const;
-export type CheckResult = (typeof CHECK_RESULTS)[number];
+export const CHECK_RESULTS = ["pass", "fail", "not_applicable"] as const satisfies readonly CheckResult[];
 
-export const SEVERITIES = ["low", "medium", "high", "critical"] as const;
-export type Severity = (typeof SEVERITIES)[number];
+export const SEVERITIES = ["low", "medium", "high", "critical"] as const satisfies readonly SeverityLevel[];
 
-export const DEFECT_STATUSES = ["open", "in_progress", "resolved", "deferred"] as const;
-export type DefectStatus = (typeof DEFECT_STATUSES)[number];
+export const DEFECT_STATUSES = [
+  "open",
+  "in_progress",
+  "resolved",
+  "deferred",
+] as const satisfies readonly DefectStatus[];
 
 export const WORK_ORDER_STATUSES = [
   "open",
@@ -57,8 +129,7 @@ export const WORK_ORDER_STATUSES = [
   "on_hold",
   "completed",
   "cancelled",
-] as const;
-export type WorkOrderStatus = (typeof WORK_ORDER_STATUSES)[number];
+] as const satisfies readonly WorkOrderStatus[];
 
 export const BREAKDOWN_STATUSES = [
   "reported",
@@ -67,11 +138,14 @@ export const BREAKDOWN_STATUSES = [
   "on_site",
   "resolved",
   "cancelled",
-] as const;
-export type BreakdownStatus = (typeof BREAKDOWN_STATUSES)[number];
+] as const satisfies readonly BreakdownStatus[];
 
-export const DAMAGE_REVIEW_DECISIONS = ["pending", "confirmed", "disputed", "dismissed"] as const;
-export type DamageReviewDecision = (typeof DAMAGE_REVIEW_DECISIONS)[number];
+export const DAMAGE_REVIEW_DECISIONS = [
+  "pending",
+  "confirmed",
+  "disputed",
+  "dismissed",
+] as const satisfies readonly DamageReviewDecision[];
 
 export const NOTIFICATION_TYPES = [
   "breakdown_reported",
@@ -79,13 +153,27 @@ export const NOTIFICATION_TYPES = [
   "work_order_updated",
   "damage_review_needed",
   "inspection_flagged",
+  "defect_reported",
+  "service_call_updated",
   "invitation_received",
   "approval_needed",
-] as const;
-export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+  "comment_added",
+] as const satisfies readonly NotificationType[];
 
-export const AI_REVIEW_STATUSES = ["unreviewed", "confirmed", "overridden"] as const;
-export type AiReviewStatus = (typeof AI_REVIEW_STATUSES)[number];
+export const AI_REVIEW_STATUSES = ["unreviewed", "confirmed", "overridden"] as const satisfies readonly AiReviewStatus[];
+
+export const SHIFT_TYPES = ["day", "night", "swing", "weekend", "rotating"] as const satisfies readonly ShiftType[];
+export const CDL_STATUSES = ["none", "permit", "licensed"] as const satisfies readonly CdlStatus[];
+export const TRAINING_STATUSES = [
+  "not_started",
+  "in_progress",
+  "completed",
+] as const satisfies readonly TrainingStatus[];
+export const DRIVER_OPERATIONAL_STATUSES = [
+  "active",
+  "restricted",
+  "out_of_service",
+] as const satisfies readonly DriverOperationalStatus[];
 
 export const ROLE_LABELS: Record<Role, string> = {
   driver: "Driver",
@@ -94,4 +182,21 @@ export const ROLE_LABELS: Record<Role, string> = {
   supervisor: "Fleet Manager",
   company_admin: "Company Administrator",
   super_admin: "Platform Administrator",
+};
+
+export const MEMBERSHIP_STATUS_LABELS: Record<MembershipStatus, string> = {
+  invited: "Invited",
+  pending_approval: "Pending Approval",
+  active: "Active",
+  suspended: "Suspended",
+  terminated: "Terminated",
+  rejected: "Rejected",
+};
+
+export const SHIFT_LABELS: Record<ShiftType, string> = {
+  day: "Day",
+  night: "Night",
+  swing: "Swing",
+  weekend: "Weekend",
+  rotating: "Rotating",
 };
