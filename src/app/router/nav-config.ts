@@ -5,6 +5,7 @@ import {
   FileTextIcon,
   HistoryIcon,
   LayoutDashboardIcon,
+  QrCodeIcon,
   ScrollTextIcon,
   SettingsIcon,
   ShieldAlertIcon,
@@ -46,6 +47,10 @@ export const ROLE_NAV: Record<Role, NavItem[]> = {
       showOnMobile: true,
     },
     { label: "History", to: "/driver/history", icon: HistoryIcon, showOnMobile: true },
+    // Not in the mobile bottom nav (already at the 5-item cap above) — reachable
+    // from the desktop sidebar and from the "Scan Vehicle QR" quick action on
+    // the dashboard instead.
+    { label: "Scan Vehicle", to: "/scan-vehicle", icon: QrCodeIcon, showOnMobile: false },
   ],
   mechanic: [
     { label: "Dashboard", to: "/mechanic", icon: LayoutDashboardIcon, showOnMobile: true },
@@ -61,25 +66,29 @@ export const ROLE_NAV: Record<Role, NavItem[]> = {
       icon: WrenchIcon,
       showOnMobile: true,
     },
+    { label: "Vehicles", to: "/vehicles", icon: TruckIcon, showOnMobile: true },
   ],
   dispatcher: [
     { label: "Breakdown Queue", to: "/dispatch", icon: TriangleAlertIcon, showOnMobile: true },
     { label: "Assignments", to: "/dispatch/assignments", icon: UsersIcon, showOnMobile: true },
+    { label: "Vehicles", to: "/vehicles", icon: TruckIcon, showOnMobile: true },
   ],
   supervisor: [
     { label: "Fleet Overview", to: "/supervisor", icon: LayoutDashboardIcon, showOnMobile: true },
+    { label: "Vehicles", to: "/vehicles", icon: TruckIcon, showOnMobile: true },
     {
       label: "Damage Reviews",
       to: "/supervisor/damage-reviews",
       icon: ShieldAlertIcon,
       showOnMobile: true,
     },
-    { label: "Reports", to: "/supervisor/reports", icon: FileBarChart2Icon, showOnMobile: true },
+    { label: "Reports", to: "/supervisor/reports", icon: FileBarChart2Icon, showOnMobile: false },
+    { label: "Connect Vehicle", to: "/scan-vehicle", icon: QrCodeIcon, showOnMobile: false },
   ],
   company_admin: [
     { label: "Company", to: "/admin/company", icon: LayoutDashboardIcon, showOnMobile: true },
     { label: "Users", to: "/admin/users", icon: UserPlusIcon, showOnMobile: true },
-    { label: "Vehicles", to: "/admin/vehicles", icon: TruckIcon, showOnMobile: true },
+    { label: "Vehicles", to: "/vehicles", icon: TruckIcon, showOnMobile: true },
     {
       label: "Templates",
       to: "/admin/inspection-templates",
@@ -87,6 +96,7 @@ export const ROLE_NAV: Record<Role, NavItem[]> = {
       showOnMobile: true,
     },
     { label: "Audit Log", to: "/admin/audit-log", icon: ScrollTextIcon, showOnMobile: false },
+    { label: "Connect Vehicle", to: "/scan-vehicle", icon: QrCodeIcon, showOnMobile: false },
   ],
   super_admin: [
     { label: "Companies", to: "/platform", icon: LayoutDashboardIcon, showOnMobile: true },

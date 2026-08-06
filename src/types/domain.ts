@@ -17,6 +17,7 @@ import type {
   DamageReviewDecision,
   DefectStatus,
   DriverOperationalStatus,
+  FuelType,
   InspectionCategory,
   InspectionStatus,
   InvitationStatus,
@@ -24,6 +25,7 @@ import type {
   NotificationType,
   SeverityLevel,
   ShiftType,
+  SweeperType,
   TrainingStatus,
   UserRoleCode,
   VehicleStatus,
@@ -39,6 +41,7 @@ export type {
   DamageReviewDecision,
   DefectStatus,
   DriverOperationalStatus,
+  FuelType,
   InspectionCategory,
   InspectionStatus,
   InvitationStatus,
@@ -46,6 +49,7 @@ export type {
   NotificationType,
   SeverityLevel as Severity,
   ShiftType,
+  SweeperType,
   TrainingStatus,
   VehicleStatus,
   VehicleType,
@@ -80,9 +84,17 @@ export const INVITATION_STATUSES = [
 ] as const satisfies readonly InvitationStatus[];
 
 export const VEHICLE_STATUSES = [
-  "active",
-  "in_shop",
+  "available",
+  "assigned",
+  "in_use",
+  "inspection_required",
+  "maintenance_due",
   "out_of_service",
+  "breakdown_reported",
+  "awaiting_repair",
+  "being_repaired",
+  "awaiting_parts",
+  "tow_required",
   "retired",
 ] as const satisfies readonly VehicleStatus[];
 
@@ -93,6 +105,23 @@ export const VEHICLE_TYPES = [
   "trailer",
   "other",
 ] as const satisfies readonly VehicleType[];
+
+export const FUEL_TYPES = [
+  "diesel",
+  "gasoline",
+  "electric",
+  "hybrid",
+  "cng",
+  "propane",
+  "other",
+] as const satisfies readonly FuelType[];
+
+export const SWEEPER_TYPES = [
+  "mechanical_broom",
+  "regenerative_air",
+  "vacuum",
+  "other",
+] as const satisfies readonly SweeperType[];
 
 /** Driver-facing inspection type — deliberately excludes 'mechanical' (see InspectionCategory). */
 export const INSPECTION_TYPES = ["pre_trip", "post_trip"] as const;
@@ -200,3 +229,47 @@ export const SHIFT_LABELS: Record<ShiftType, string> = {
   weekend: "Weekend",
   rotating: "Rotating",
 };
+
+export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
+  available: "Available",
+  assigned: "Assigned",
+  in_use: "In Use",
+  inspection_required: "Inspection Required",
+  maintenance_due: "Maintenance Due",
+  out_of_service: "Out of Service",
+  breakdown_reported: "Breakdown Reported",
+  awaiting_repair: "Awaiting Repair",
+  being_repaired: "Being Repaired",
+  awaiting_parts: "Awaiting Parts",
+  tow_required: "Tow Required",
+  retired: "Retired",
+};
+
+export const VEHICLE_TYPE_LABELS: Record<VehicleType, string> = {
+  street_sweeper: "Street Sweeper",
+  support_truck: "Support Truck",
+  pickup: "Pickup",
+  trailer: "Trailer",
+  other: "Other",
+};
+
+export const FUEL_TYPE_LABELS: Record<FuelType, string> = {
+  diesel: "Diesel",
+  gasoline: "Gasoline",
+  electric: "Electric",
+  hybrid: "Hybrid",
+  cng: "CNG",
+  propane: "Propane",
+  other: "Other",
+};
+
+export const SWEEPER_TYPE_LABELS: Record<SweeperType, string> = {
+  mechanical_broom: "Mechanical Broom",
+  regenerative_air: "Regenerative Air",
+  vacuum: "Vacuum",
+  other: "Other",
+};
+
+/** Statuses a vehicle can be connected to a driver from (via QR scan or
+ * manual search) — anything else must first go back to 'available'. */
+export const VEHICLE_CONNECTABLE_STATUS: VehicleStatus = "available";

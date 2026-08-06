@@ -17,7 +17,6 @@ import { AdminInspectionTemplatesPage } from "@/pages/admin/inspection-templates
 import { AdminUserCreatePage } from "@/pages/admin/user-create";
 import { AdminUserInvitePage } from "@/pages/admin/user-invite";
 import { AdminUsersPage } from "@/pages/admin/users";
-import { AdminVehiclesPage } from "@/pages/admin/vehicles";
 import { DispatchAssignmentsPage } from "@/pages/dispatch/assignments";
 import { DispatchBreakdownDetailPage } from "@/pages/dispatch/breakdown-detail";
 import { DispatchQueuePage } from "@/pages/dispatch/queue";
@@ -31,13 +30,17 @@ import { NotFoundPage } from "@/pages/shared/not-found";
 import { OfflinePage } from "@/pages/shared/offline";
 import { RoleRedirect } from "@/pages/shared/role-redirect";
 import { RouteErrorPage } from "@/pages/shared/route-error";
+import { ScanVehiclePage } from "@/pages/shared/scan-vehicle";
 import { NotificationsSettingsPage } from "@/pages/settings/notifications";
 import { ProfileSettingsPage } from "@/pages/settings/profile";
 import { SupervisorDamageReviewDetailPage } from "@/pages/supervisor/damage-review-detail";
 import { SupervisorDamageReviewsPage } from "@/pages/supervisor/damage-reviews";
 import { SupervisorDashboardPage } from "@/pages/supervisor/dashboard";
 import { SupervisorReportsPage } from "@/pages/supervisor/reports";
-import { SupervisorVehicleDetailPage } from "@/pages/supervisor/vehicle-detail";
+import { VehicleCreatePage } from "@/pages/vehicles/create";
+import { VehicleDetailPage } from "@/pages/vehicles/detail";
+import { VehicleListPage } from "@/pages/vehicles/list";
+import { VehicleQrPrintPage } from "@/pages/vehicles/qr-print";
 import { ROLES } from "@/types/domain";
 
 export const router = createBrowserRouter([
@@ -87,7 +90,6 @@ export const router = createBrowserRouter([
         element: <RoleGuard allowedRoles={["supervisor", "company_admin"]} />,
         children: [
           { index: true, element: <SupervisorDashboardPage /> },
-          { path: "vehicles/:vehicleId", element: <SupervisorVehicleDetailPage /> },
           { path: "damage-reviews", element: <SupervisorDamageReviewsPage /> },
           { path: "damage-reviews/:damageReportId", element: <SupervisorDamageReviewDetailPage /> },
           { path: "reports", element: <SupervisorReportsPage /> },
@@ -102,10 +104,24 @@ export const router = createBrowserRouter([
           { path: "users/invite", element: <AdminUserInvitePage /> },
           { path: "users/create", element: <AdminUserCreatePage /> },
           { path: "users/:membershipId", element: <EmployeeDetailPage /> },
-          { path: "vehicles", element: <AdminVehiclesPage /> },
           { path: "inspection-templates", element: <AdminInspectionTemplatesPage /> },
           { path: "audit-log", element: <AdminAuditLogPage /> },
         ],
+      },
+      {
+        path: "vehicles",
+        element: <RoleGuard allowedRoles={["dispatcher", "mechanic", "supervisor", "company_admin"]} />,
+        children: [
+          { index: true, element: <VehicleListPage /> },
+          { path: "new", element: <VehicleCreatePage /> },
+          { path: ":vehicleId", element: <VehicleDetailPage /> },
+          { path: ":vehicleId/qr-print", element: <VehicleQrPrintPage /> },
+        ],
+      },
+      {
+        path: "scan-vehicle",
+        element: <RoleGuard allowedRoles={["driver", "dispatcher", "supervisor", "company_admin"]} />,
+        children: [{ index: true, element: <ScanVehiclePage /> }],
       },
       {
         path: "platform",

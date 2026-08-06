@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  */
 function DesktopSidebar({ items, role, companyName }: { items: NavItem[]; role: Role; companyName: string }) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r-2 border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r-2 border-sidebar-border bg-sidebar text-sidebar-foreground print:hidden lg:flex">
       <div className="flex h-14 items-center gap-2 border-b border-sidebar-border px-5">
         <span className="flex size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
           <TruckIcon className="size-4.5" />

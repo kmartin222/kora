@@ -22,9 +22,16 @@ type BadgeVariant = "success" | "warning" | "destructive" | "info" | "secondary"
 
 const STATUS_CONFIG: Record<string, { label: string; variant: BadgeVariant }> = {
   // Vehicles
-  active: { label: "Active", variant: "success" },
-  in_shop: { label: "In Shop", variant: "warning" },
+  available: { label: "Available", variant: "success" },
+  in_use: { label: "In Use", variant: "info" },
+  inspection_required: { label: "Inspection Required", variant: "warning" },
+  maintenance_due: { label: "Maintenance Due", variant: "warning" },
   out_of_service: { label: "Out of Service", variant: "destructive" },
+  breakdown_reported: { label: "Breakdown Reported", variant: "destructive" },
+  awaiting_repair: { label: "Awaiting Repair", variant: "warning" },
+  being_repaired: { label: "Being Repaired", variant: "info" },
+  awaiting_parts: { label: "Awaiting Parts", variant: "warning" },
+  tow_required: { label: "Tow Required", variant: "destructive" },
   retired: { label: "Retired", variant: "secondary" },
 
   // Inspections

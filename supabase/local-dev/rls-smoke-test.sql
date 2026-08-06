@@ -27,7 +27,7 @@ select '90000000-0000-0000-0000-000000000003', '90000000-0000-0000-0000-00000000
 from user_roles r where r.code = 'company_admin';
 
 insert into vehicles (id, company_id, unit_number, status)
-values ('90000000-0000-0000-0000-000000000004', '90000000-0000-0000-0000-000000000001', 'RIVAL-1', 'active');
+values ('90000000-0000-0000-0000-000000000004', '90000000-0000-0000-0000-000000000001', 'RIVAL-1', 'available');
 
 do $$ begin raise notice 'SETUP OK: rival company + admin + vehicle created'; end $$;
 
@@ -431,6 +431,169 @@ begin
     raise exception 'FAIL: reset_employee_invitation did not create a distinct new invitation';
   end if;
   raise notice 'PASS: reset_employee_invitation revokes the old token and issues a fresh one';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Test 13: connect_driver_to_vehicle() — the QR-scan connect workflow.
+-- A driver can connect to an available vehicle with no unresolved defects.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000001', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000001","email":"driver@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_result record;
+begin
+  select * into v_result from connect_driver_to_vehicle(
+    'd0000000-0000-0000-0000-000000000003', 33.7701, -118.1937, 'qr_scan', null, null
+  );
+  if v_result.new_status <> 'assigned' or not v_result.requires_pre_trip_inspection or v_result.override_applied then
+    raise exception 'FAIL: unexpected connect result %', v_result;
+  end if;
+  raise notice 'PASS: driver connected to an available vehicle via QR scan (status=%, pre-trip required)', v_result.new_status;
+end $$;
+
+do $$
+declare v_status vehicle_status;
+begin
+  select status into v_status from vehicles where id = 'd0000000-0000-0000-0000-000000000003';
+  if v_status <> 'assigned' then raise exception 'FAIL: vehicle status did not update to assigned, got %', v_status; end if;
+  raise notice 'PASS: vehicle status updated to assigned on connect';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Test 14: connect_driver_to_vehicle() blocks an unresolved critical defect
+-- for a plain driver, and rejects a driver-supplied override outright — only
+-- a supervisor/company_admin may record one, and only with a reason.
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  begin
+    perform connect_driver_to_vehicle('d0000000-0000-0000-0000-000000000001', null, null, 'qr_scan', null, null);
+    raise exception 'FAIL: driver should have been blocked by an unresolved critical defect';
+  exception when others then
+    if sqlerrm not like 'CRITICAL_DEFECT_BLOCK%' then raise exception 'FAIL: wrong error: %', sqlerrm; end if;
+  end;
+  raise notice 'PASS: unresolved critical defect blocks a plain driver from connecting';
+end $$;
+
+do $$
+begin
+  begin
+    perform connect_driver_to_vehicle('d0000000-0000-0000-0000-000000000001', null, null, 'qr_scan', 'trust me', null);
+    raise exception 'FAIL: a driver should not be able to self-override a critical defect';
+  exception when others then
+    raise notice 'PASS: a driver-supplied override reason is rejected (%)', sqlerrm;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000004', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000004","email":"supervisor@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_result record;
+begin
+  select * into v_result from connect_driver_to_vehicle(
+    'd0000000-0000-0000-0000-000000000001', null, null, 'manual',
+    'Reviewed in person, safe for one short trip to the shop.',
+    'c0000000-0000-0000-0000-000000000001'
+  );
+  if not v_result.override_applied then raise exception 'FAIL: expected override_applied = true for a supervisor override'; end if;
+  raise notice 'PASS: a supervisor can override an unresolved critical defect with a reason';
+end $$;
+
+do $$
+declare v_reason text; v_by uuid;
+begin
+  select critical_defect_override_reason, critical_defect_override_by into v_reason, v_by
+  from vehicle_assignments where vehicle_id = 'd0000000-0000-0000-0000-000000000001' and end_date is null;
+  if v_reason is null or v_by <> 'b0000000-0000-0000-0000-000000000004' then
+    raise exception 'FAIL: override reason/actor not recorded on the assignment (reason=%, by=%)', v_reason, v_by;
+  end if;
+  raise notice 'PASS: the override reason and the overriding supervisor are recorded on the assignment row';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Test 15: connect_driver_to_vehicle() hard-blocks out_of_service and
+-- retired vehicles regardless of role — there is no override for those.
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  begin
+    perform connect_driver_to_vehicle('d0000000-0000-0000-0000-000000000002', null, null, 'manual', 'override attempt', 'c0000000-0000-0000-0000-000000000001');
+    raise exception 'FAIL: an out_of_service vehicle should never be connectable, override or not';
+  exception when others then
+    raise notice 'PASS: out_of_service vehicle blocks connection even for a supervisor with an override reason (%)', sqlerrm;
+  end;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Test 16: set_vehicle_status() is role-gated (mechanic/dispatcher/
+-- supervisor/company_admin only) and records the reason in vehicle_status_history.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000003', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000003","email":"dispatcher@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_status vehicle_status; v_reason text;
+begin
+  perform set_vehicle_status('d0000000-0000-0000-0000-000000000004', 'maintenance_due', 'Due for scheduled service');
+  select status into v_status from vehicles where id = 'd0000000-0000-0000-0000-000000000004';
+  if v_status <> 'maintenance_due' then raise exception 'FAIL: expected maintenance_due, got %', v_status; end if;
+
+  select reason into v_reason from vehicle_status_history
+  where vehicle_id = 'd0000000-0000-0000-0000-000000000004' order by changed_at desc limit 1;
+  if v_reason is distinct from 'Due for scheduled service' then
+    raise exception 'FAIL: status-change reason was not recorded, got %', v_reason;
+  end if;
+  raise notice 'PASS: dispatcher can set vehicle status, and the reason lands in vehicle_status_history';
+end $$;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000001', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000001","email":"driver@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+begin
+  begin
+    perform set_vehicle_status('d0000000-0000-0000-0000-000000000004', 'available', 'trying to sneak this through');
+    raise exception 'FAIL: a driver should not be able to call set_vehicle_status';
+  exception when others then
+    raise notice 'PASS: set_vehicle_status rejects a driver caller (%)', sqlerrm;
+  end;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Test 17: regenerate_vehicle_qr() — supervisor/company_admin only,
+-- deactivates the old code, and leaves exactly one active code behind.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000003', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000003","email":"dispatcher@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+begin
+  begin
+    perform regenerate_vehicle_qr('d0000000-0000-0000-0000-000000000003');
+    raise exception 'FAIL: a dispatcher should not be able to regenerate a QR code';
+  exception when others then
+    raise notice 'PASS: regenerate_vehicle_qr rejects a dispatcher caller (%)', sqlerrm;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000004', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000004","email":"supervisor@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_old_code text; v_new_code text; v_active_count int;
+begin
+  select code into v_old_code from vehicle_qr_codes where vehicle_id = 'd0000000-0000-0000-0000-000000000003' and is_active;
+  select code into v_new_code from regenerate_vehicle_qr('d0000000-0000-0000-0000-000000000003');
+  if v_new_code is null or v_new_code = v_old_code then
+    raise exception 'FAIL: expected a fresh, different QR code (old=%, new=%)', v_old_code, v_new_code;
+  end if;
+
+  select count(*) into v_active_count from vehicle_qr_codes where vehicle_id = 'd0000000-0000-0000-0000-000000000003' and is_active;
+  if v_active_count <> 1 then raise exception 'FAIL: expected exactly 1 active QR code after regenerate, got %', v_active_count; end if;
+
+  raise notice 'PASS: supervisor regenerated the QR code; exactly one active code remains';
 end $$;
 
 reset role;

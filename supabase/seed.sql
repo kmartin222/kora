@@ -177,18 +177,61 @@ on conflict (id) do nothing;
 
 -- vehicles ------------------------------------------------------------------
 
-insert into vehicles (id, company_id, unit_number, vin, make, model, year, status, home_location_id, current_odometer)
+insert into vehicles (
+  id, company_id, unit_number, vin, license_plate, plate_state, make, model, year,
+  vehicle_type, sweeper_type, fuel_type, status, home_location_id, assigned_mechanic_membership_id,
+  current_odometer, current_engine_hours, purchase_date, in_service_date,
+  registration_expiration, insurance_expiration, last_inspection_date, last_service_date,
+  next_service_mileage, next_service_date, notes
+)
 values
-  ('d0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', '202', '1FVACWDT8KHKR1029', 'Freightliner', 'M2 106', 2019, 'active', 'a0000000-0000-0000-0000-000000000002', 102340),
-  ('d0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', '203', '1FVACWDT2KHKR1031', 'Freightliner', 'M2 106', 2019, 'out_of_service', 'a0000000-0000-0000-0000-000000000003', 93110),
-  ('d0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000001', '207', '2NP2LJ0X8LM123456', 'Peterbilt', '520', 2020, 'active', 'a0000000-0000-0000-0000-000000000002', 64211),
-  ('d0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000001', '209', '2NP2LJ0X0LM123458', 'Peterbilt', '520', 2020, 'active', 'a0000000-0000-0000-0000-000000000003', 71042),
-  ('d0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000001', '214', '1FVACWDT5MHKR2044', 'Freightliner', 'M2 106', 2021, 'in_shop', 'a0000000-0000-0000-0000-000000000002', 58213),
-  ('d0000000-0000-0000-0000-000000000006', 'a0000000-0000-0000-0000-000000000001', 'SVC-1', '1FDXE4FS3KDC12345', 'Ford', 'F-550 Service Truck', 2022, 'active', 'a0000000-0000-0000-0000-000000000002', 21044)
+  ('d0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', '202', '1FVACWDT8KHKR1029', '7SWP202', 'CA',
+   'Freightliner', 'M2 106', 2019, 'street_sweeper', 'mechanical_broom', 'diesel', 'available', 'a0000000-0000-0000-0000-000000000002', null,
+   102340, 4821.5, '2019-02-10', '2019-03-01',
+   '2027-02-28', '2026-12-31', current_date - 3, current_date - 21,
+   107500, current_date + 40, 'Original broom motor; runs a bit loud on cold starts.'),
+  ('d0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', '203', '1FVACWDT2KHKR1031', '7SWP203', 'CA',
+   'Freightliner', 'M2 106', 2019, 'street_sweeper', 'mechanical_broom', 'diesel', 'out_of_service', 'a0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000002',
+   93110, 4402.0, '2019-02-10', '2019-03-15',
+   '2027-02-28', '2026-12-31', current_date - 9, current_date - 60,
+   95000, current_date + 5, 'Transmission fault code — down until parts arrive.'),
+  ('d0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000001', '207', '2NP2LJ0X8LM123456', '7SWP207', 'CA',
+   'Peterbilt', '520', 2020, 'street_sweeper', 'regenerative_air', 'diesel', 'available', 'a0000000-0000-0000-0000-000000000002', null,
+   64211, 2905.0, '2020-05-18', '2020-06-01',
+   '2027-05-31', '2026-12-31', current_date - 1, current_date - 15,
+   70000, current_date + 75, null),
+  ('d0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000001', '209', '2NP2LJ0X0LM123458', '7SWP209', 'CA',
+   'Peterbilt', '520', 2020, 'street_sweeper', 'vacuum', 'diesel', 'available', 'a0000000-0000-0000-0000-000000000003', null,
+   71042, 3010.5, '2020-05-18', '2020-06-15',
+   '2027-05-31', '2026-12-31', current_date - 6, current_date - 30,
+   75000, current_date + 60, null),
+  ('d0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000001', '214', '1FVACWDT5MHKR2044', '7SWP214', 'CA',
+   'Freightliner', 'M2 106', 2021, 'street_sweeper', 'mechanical_broom', 'diesel', 'available', 'a0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000002',
+   58213, 2210.0, '2021-01-08', '2021-02-01',
+   '2027-01-31', '2026-12-31', current_date - 1, current_date - 45,
+   62000, current_date + 10, null),
+  ('d0000000-0000-0000-0000-000000000006', 'a0000000-0000-0000-0000-000000000001', 'SVC-1', '1FDXE4FS3KDC12345', '9MSV001', 'CA',
+   'Ford', 'F-550 Service Truck', 2022, 'support_truck', null, 'gasoline', 'available', 'a0000000-0000-0000-0000-000000000002', null,
+   21044, null, '2022-03-01', '2022-03-20',
+   '2027-03-31', '2026-12-31', current_date - 30, current_date - 90,
+   null, null, 'Rolling parts/tools truck for Denise.')
 on conflict (id) do nothing;
 
 update mechanic_details set assigned_service_vehicle_id = 'd0000000-0000-0000-0000-000000000006'
 where membership_id = 'c0000000-0000-0000-0000-000000000002';
+
+-- One vehicle carries an unresolved critical safety defect, purely to
+-- exercise the QR-scan connect workflow's supervisor-override path against
+-- real data (connect_driver_to_vehicle blocks it for a plain driver, allows
+-- it for a supervisor/company_admin who supplies an override reason).
+insert into defect_reports (id, company_id, vehicle_id, source_type, severity, status, description, reported_by)
+values (
+  '40000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001',
+  'manual', 'critical', 'open',
+  'Steering linkage play detected during pre-trip — do not operate until inspected by a mechanic.',
+  'b0000000-0000-0000-0000-000000000001'
+)
+on conflict (id) do nothing;
 
 insert into vehicle_qr_codes (company_id, vehicle_id, code)
 select 'a0000000-0000-0000-0000-000000000001', id, 'UNIT-' || unit_number from vehicles

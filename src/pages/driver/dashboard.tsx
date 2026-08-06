@@ -1,4 +1,4 @@
-import { ClipboardCheckIcon, ClipboardListIcon, TriangleAlertIcon } from "lucide-react";
+import { ClipboardCheckIcon, ClipboardListIcon, QrCodeIcon, TriangleAlertIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ActivityTimeline } from "@/components/domain/activity-timeline";
 import { VehicleCard } from "@/components/domain/vehicle-card";
@@ -25,13 +25,19 @@ function DriverDashboardPage() {
       />
 
       <div className="grid gap-4 md:grid-cols-2">
-        <VehicleCard unitNumber="214" makeModel="2021 Freightliner M2 106 — Sweeper" status="active" odometer={58213} openDefectCount={1} />
+        <VehicleCard unitNumber="214" makeModel="2021 Freightliner M2 106 — Sweeper" status="in_use" odometer={58213} openDefectCount={1} />
 
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Quick actions</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Button className="col-span-full h-auto flex-col gap-2 py-4" asChild>
+              <Link to="/scan-vehicle">
+                <QrCodeIcon className="size-5" />
+                Scan Vehicle QR
+              </Link>
+            </Button>
             <Button variant="outline" className="h-auto flex-col gap-2 py-4" asChild>
               <Link to="/driver/inspections/pre-trip">
                 <ClipboardCheckIcon className="size-5" />

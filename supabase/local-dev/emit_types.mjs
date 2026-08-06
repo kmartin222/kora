@@ -123,9 +123,10 @@ for (const t of tables) {
 out += "    };\n";
 out += "    Views: Record<string, never>;\n";
 // Function signatures aren't introspected (return-type parsing from
-// pg_proc is a lot more work than it's worth for four RPCs) — hand-listed
-// here to match supabase/migrations/20260101000007_rbac_helpers.sql and
-// 20260101000020_employee_profile_fields.sql. Update this block if those
+// pg_proc is a lot more work than it's worth for a handful of RPCs) —
+// hand-listed here to match supabase/migrations/20260101000007_rbac_helpers.sql,
+// 20260101000020_employee_profile_fields.sql, and
+// 20260101000021_fleet_management.sql. Update this block if those
 // signatures change.
 out += "    Functions: {\n";
 out += "      invite_employee: { Args: { p_company_id: string; p_email: string; p_role_code: UserRoleCode }; Returns: { invitation_id: string; token: string }[] };\n";
@@ -137,6 +138,9 @@ out += "      auth_user_in_company: { Args: { target_company_id: string }; Retur
 out += "      auth_user_has_role: { Args: { target_company_id: string; roles: UserRoleCode[] }; Returns: boolean };\n";
 out += "      auth_user_role_in_company: { Args: { target_company_id: string }; Returns: UserRoleCode | null };\n";
 out += "      auth_current_membership_id: { Args: { target_company_id: string }; Returns: string | null };\n";
+out += "      set_vehicle_status: { Args: { p_vehicle_id: string; p_new_status: VehicleStatus; p_reason?: string | null }; Returns: void };\n";
+out += "      regenerate_vehicle_qr: { Args: { p_vehicle_id: string }; Returns: { qr_id: string; code: string }[] };\n";
+out += "      connect_driver_to_vehicle: { Args: { p_vehicle_id: string; p_gps_lat?: number | null; p_gps_lng?: number | null; p_connected_via?: string; p_override_reason?: string | null; p_driver_membership_id?: string | null }; Returns: { assignment_id: string; new_status: VehicleStatus; requires_pre_trip_inspection: boolean; override_applied: boolean }[] };\n";
 out += "    };\n";
 out += `    Enums: { ${enums.map((e) => `${e.name}: ${pascalCase(e.name)}`).join("; ")} };\n`;
 out += "    CompositeTypes: Record<string, never>;\n";

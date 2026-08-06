@@ -4,8 +4,8 @@ import { VehicleCard } from "@/components/domain/vehicle-card";
 import { PageContainer } from "@/components/layout/page-container";
 
 const FLEET = [
-  { unitNumber: "214", makeModel: "2021 Freightliner M2 106", status: "in_shop" as const, odometer: 58213, openDefectCount: 1 },
-  { unitNumber: "209", makeModel: "2020 Peterbilt 520", status: "active" as const, odometer: 71042 },
+  { unitNumber: "214", makeModel: "2021 Freightliner M2 106", status: "being_repaired" as const, odometer: 58213, openDefectCount: 1 },
+  { unitNumber: "209", makeModel: "2020 Peterbilt 520", status: "available" as const, odometer: 71042 },
   { unitNumber: "203", makeModel: "2019 Freightliner M2 106", status: "out_of_service" as const, odometer: 93110, openDefectCount: 2 },
 ];
 

@@ -18,7 +18,7 @@ function AppShell() {
   return (
     <div className="min-h-svh bg-background">
       {role && <DesktopSidebar items={navItems} role={role} companyName="Sample Street Sweeping Co." />}
-      <div className="flex min-h-svh flex-col lg:pl-64">
+      <div className="flex min-h-svh flex-col print:pl-0 lg:pl-64">
         <AppHeader />
         <main className="flex-1">
           <ErrorBoundary boundaryName="route">
