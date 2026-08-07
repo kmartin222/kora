@@ -19,6 +19,7 @@ import type {
   DriverOperationalStatus,
   FuelType,
   InspectionCategory,
+  InspectionCompletionRule,
   InspectionStatus,
   InvitationStatus,
   MembershipStatus,
@@ -26,6 +27,7 @@ import type {
   SeverityLevel,
   ShiftType,
   SweeperType,
+  TemplateItemType,
   TrainingStatus,
   UserRoleCode,
   VehicleStatus,
@@ -43,6 +45,7 @@ export type {
   DriverOperationalStatus,
   FuelType,
   InspectionCategory,
+  InspectionCompletionRule,
   InspectionStatus,
   InvitationStatus,
   MembershipStatus,
@@ -50,6 +53,7 @@ export type {
   SeverityLevel as Severity,
   ShiftType,
   SweeperType,
+  TemplateItemType,
   TrainingStatus,
   VehicleStatus,
   VehicleType,
@@ -131,7 +135,20 @@ export const INSPECTION_CATEGORIES = [
   "pre_trip",
   "post_trip",
   "mechanical",
+  "custom",
 ] as const satisfies readonly InspectionCategory[];
+
+export const TEMPLATE_ITEM_TYPES = [
+  "pass_fail_na",
+  "yes_no",
+  "numeric",
+  "text",
+] as const satisfies readonly TemplateItemType[];
+
+export const INSPECTION_COMPLETION_RULES = [
+  "all_items_required",
+  "required_items_only",
+] as const satisfies readonly InspectionCompletionRule[];
 
 export const INSPECTION_STATUSES = [
   "in_progress",
@@ -273,3 +290,22 @@ export const SWEEPER_TYPE_LABELS: Record<SweeperType, string> = {
 /** Statuses a vehicle can be connected to a driver from (via QR scan or
  * manual search) — anything else must first go back to 'available'. */
 export const VEHICLE_CONNECTABLE_STATUS: VehicleStatus = "available";
+
+export const INSPECTION_CATEGORY_LABELS: Record<InspectionCategory, string> = {
+  pre_trip: "Driver Pre-Trip",
+  post_trip: "Driver Post-Trip",
+  mechanical: "Mechanic Morning Inspection",
+  custom: "Custom",
+};
+
+export const TEMPLATE_ITEM_TYPE_LABELS: Record<TemplateItemType, string> = {
+  pass_fail_na: "Pass / Fail / N/A",
+  yes_no: "Yes / No",
+  numeric: "Numeric value",
+  text: "Text response",
+};
+
+export const INSPECTION_COMPLETION_RULE_LABELS: Record<InspectionCompletionRule, string> = {
+  all_items_required: "Every item must be completed",
+  required_items_only: "Only items marked required must be completed",
+};

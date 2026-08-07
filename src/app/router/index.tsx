@@ -14,6 +14,8 @@ import { AdminAuditLogPage } from "@/pages/admin/audit-log";
 import { AdminCompanyPage } from "@/pages/admin/company";
 import { EmployeeDetailPage } from "@/pages/admin/employee-detail";
 import { AdminInspectionTemplatesPage } from "@/pages/admin/inspection-templates";
+import { TemplateCreatePage } from "@/pages/admin/template-create";
+import { TemplateDetailPage } from "@/pages/admin/template-detail";
 import { AdminUserCreatePage } from "@/pages/admin/user-create";
 import { AdminUserInvitePage } from "@/pages/admin/user-invite";
 import { AdminUsersPage } from "@/pages/admin/users";
@@ -105,6 +107,8 @@ export const router = createBrowserRouter([
           { path: "users/create", element: <AdminUserCreatePage /> },
           { path: "users/:membershipId", element: <EmployeeDetailPage /> },
           { path: "inspection-templates", element: <AdminInspectionTemplatesPage /> },
+          { path: "inspection-templates/new", element: <TemplateCreatePage /> },
+          { path: "inspection-templates/:templateId", element: <TemplateDetailPage /> },
           { path: "audit-log", element: <AdminAuditLogPage /> },
         ],
       },

@@ -53,4 +53,8 @@ export const queryKeys = {
   notifications: (companyId: string, userId: string) =>
     [companyId, "notifications", userId] as const,
   auditLog: (companyId: string) => [companyId, "audit-log"] as const,
+  inspectionTemplates: (companyId: string) => [companyId, "inspection-templates"] as const,
+  inspectionTemplate: (templateId: string) => ["inspection-template", templateId] as const,
+  inspectionTemplateFamily: (familyId: string) => ["inspection-template-family", familyId] as const,
+  inspectionTemplateItems: (templateId: string) => ["inspection-template", templateId, "items"] as const,
 };

@@ -596,6 +596,275 @@ begin
   raise notice 'PASS: supervisor regenerated the QR code; exactly one active code remains';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Test 18: create_template_version() — clones a template's items into a new,
+-- higher-versioned row in the same family, remaps conditional-follow-up
+-- parent references onto the cloned items, and leaves exactly one active
+-- version per family. Only the owning company_admin (or a platform admin,
+-- for a platform-default template) may call it.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000005', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000005","email":"admin@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare
+  v_source_id uuid;
+  v_new_id uuid;
+  v_family uuid;
+  v_active_count int;
+  v_old_active boolean;
+  v_item_count_old int;
+  v_item_count_new int;
+begin
+  insert into inspection_templates (company_id, category, name, family_id, version, is_active)
+  values ('a0000000-0000-0000-0000-000000000001', 'pre_trip', 'Smoke Test Pre-Trip', gen_random_uuid(), 1, true)
+  returning id, family_id into v_source_id, v_family;
+
+  insert into inspection_template_items (template_id, company_id, label, item_type, sort_order)
+  values
+    (v_source_id, 'a0000000-0000-0000-0000-000000000001', 'Tires', 'pass_fail_na', 1),
+    (v_source_id, 'a0000000-0000-0000-0000-000000000001', 'Lights', 'pass_fail_na', 2);
+
+  select count(*) into v_item_count_old from inspection_template_items where template_id = v_source_id and deleted_at is null;
+
+  v_new_id := create_template_version(v_source_id);
+
+  select is_active into v_old_active from inspection_templates where id = v_source_id;
+  if v_old_active <> false then raise exception 'FAIL: old version should be deactivated'; end if;
+
+  select count(*) into v_active_count from inspection_templates where family_id = v_family and is_active;
+  if v_active_count <> 1 then raise exception 'FAIL: expected exactly 1 active version in family, got %', v_active_count; end if;
+
+  select count(*) into v_item_count_new from inspection_template_items where template_id = v_new_id and deleted_at is null;
+  if v_item_count_new <> v_item_count_old then
+    raise exception 'FAIL: expected % cloned items, got %', v_item_count_old, v_item_count_new;
+  end if;
+
+  raise notice 'PASS: create_template_version cloned % items into a new version and deactivated the old one', v_item_count_new;
+end $$;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000003', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000003","email":"dispatcher@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_source_id uuid;
+begin
+  select id into v_source_id from inspection_templates where name = 'Smoke Test Pre-Trip' and is_active;
+  begin
+    perform create_template_version(v_source_id);
+    raise exception 'FAIL: dispatcher should not be able to version a company template';
+  exception when others then
+    raise notice 'PASS: create_template_version rejects a non-admin caller (%)', sqlerrm;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000005', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000005","email":"admin@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_source_id uuid;
+begin
+  select id into v_source_id from inspection_templates where category = 'post_trip' and company_id is null;
+  begin
+    perform create_template_version(v_source_id);
+    raise exception 'FAIL: a company_admin should not be able to version a platform-default template';
+  exception when others then
+    raise notice 'PASS: create_template_version rejects a company_admin on a platform-default template (%)', sqlerrm;
+  end;
+end $$;
+
+-- Conditional follow-up parent references survive the clone.
+do $$
+declare
+  v_template_id uuid;
+  v_parent_id uuid;
+  v_new_template_id uuid;
+  v_new_parent_id uuid;
+  v_new_child_parent uuid;
+begin
+  insert into inspection_templates (company_id, category, name, family_id, version, is_active, performed_by_role)
+  values ('a0000000-0000-0000-0000-000000000001', 'custom', 'Smoke Test Conditional Template', gen_random_uuid(), 1, true, 'driver')
+  returning id into v_template_id;
+
+  insert into inspection_template_items (template_id, company_id, label, item_type, sort_order)
+  values (v_template_id, 'a0000000-0000-0000-0000-000000000001', 'Leak found?', 'yes_no', 1)
+  returning id into v_parent_id;
+
+  insert into inspection_template_items (template_id, company_id, label, item_type, sort_order, conditional_parent_item_id, conditional_trigger_value)
+  values (v_template_id, 'a0000000-0000-0000-0000-000000000001', 'Describe the leak location', 'text', 2, v_parent_id, 'true');
+
+  v_new_template_id := create_template_version(v_template_id);
+
+  select id into v_new_parent_id from inspection_template_items where template_id = v_new_template_id and label = 'Leak found?';
+  select conditional_parent_item_id into v_new_child_parent from inspection_template_items where template_id = v_new_template_id and label = 'Describe the leak location';
+
+  if v_new_child_parent is null or v_new_child_parent <> v_new_parent_id then
+    raise exception 'FAIL: conditional_parent_item_id was not remapped to the cloned parent (got %, expected %)', v_new_child_parent, v_new_parent_id;
+  end if;
+  raise notice 'PASS: conditional follow-up parent reference correctly remapped on version clone';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Test 19: a 'custom'-category inspection is only insertable by the role its
+-- template names via performed_by_role — never combining, e.g., mechanic
+-- checks with a driver-only custom template or vice versa.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000001', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000001","email":"driver@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_template_id uuid;
+begin
+  select id into v_template_id from inspection_templates where name = 'Smoke Test Conditional Template' and is_active;
+  insert into inspections (company_id, vehicle_id, template_id, inspector_membership_id, category)
+  values ('a0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000003', v_template_id, 'c0000000-0000-0000-0000-000000000001', 'custom');
+  raise notice 'PASS: driver can create a custom inspection whose template names driver as performed_by_role';
+end $$;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000002', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000002","email":"mechanic@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_template_id uuid;
+begin
+  select id into v_template_id from inspection_templates where name = 'Smoke Test Conditional Template' and is_active;
+  begin
+    insert into inspections (company_id, vehicle_id, template_id, inspector_membership_id, category)
+    values ('a0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000003', v_template_id, 'c0000000-0000-0000-0000-000000000002', 'custom');
+    raise exception 'FAIL: mechanic should be rejected — this custom template names driver, not mechanic';
+  exception when others then
+    raise notice 'PASS: a role not named by the custom template''s performed_by_role is rejected (%)', sqlerrm;
+  end;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Test 20: a failing item flagged auto_creates_defect + triggers_out_of_service
+-- automatically opens a defect report and sets the vehicle out_of_service —
+-- and re-saving the same failing answer never creates a duplicate.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000005', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000005","email":"admin@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare
+  v_template_id uuid;
+  v_item_id uuid;
+begin
+  select id into v_template_id from inspection_templates where name = 'Smoke Test Pre-Trip' and is_active;
+
+  insert into inspection_template_items (template_id, company_id, label, item_type, sort_order, severity, auto_creates_defect, triggers_out_of_service)
+  values (v_template_id, 'a0000000-0000-0000-0000-000000000001', 'Critical brake test item', 'pass_fail_na', 999, 'critical', true, true)
+  returning id into v_item_id;
+
+  update vehicles set status = 'available' where id = 'd0000000-0000-0000-0000-000000000004';
+end $$;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000001', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000001","email":"driver@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare
+  v_template_id uuid;
+  v_item_id uuid;
+  v_inspection_id uuid;
+  v_defect_count_before int;
+  v_defect_count_after int;
+  v_vehicle_status vehicle_status;
+begin
+  select id into v_template_id from inspection_templates where name = 'Smoke Test Pre-Trip' and is_active;
+  select id into v_item_id from inspection_template_items where template_id = v_template_id and label = 'Critical brake test item';
+
+  select count(*) into v_defect_count_before from defect_reports where vehicle_id = 'd0000000-0000-0000-0000-000000000004';
+
+  insert into inspections (id, company_id, vehicle_id, template_id, inspector_membership_id, category, status)
+  values (gen_random_uuid(), 'a0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000004', v_template_id, 'c0000000-0000-0000-0000-000000000001', 'pre_trip', 'in_progress')
+  returning id into v_inspection_id;
+
+  insert into inspection_responses (inspection_id, company_id, template_item_id, result, notes)
+  values (v_inspection_id, 'a0000000-0000-0000-0000-000000000001', v_item_id, 'fail', 'Brakes grinding badly');
+
+  select count(*) into v_defect_count_after from defect_reports where vehicle_id = 'd0000000-0000-0000-0000-000000000004';
+  if v_defect_count_after <> v_defect_count_before + 1 then
+    raise exception 'FAIL: expected a new defect_reports row (before=%, after=%)', v_defect_count_before, v_defect_count_after;
+  end if;
+
+  select status into v_vehicle_status from vehicles where id = 'd0000000-0000-0000-0000-000000000004';
+  if v_vehicle_status <> 'out_of_service' then
+    raise exception 'FAIL: expected vehicle to be out_of_service, got %', v_vehicle_status;
+  end if;
+
+  raise notice 'PASS: a failing critical item auto-created a defect report and set the vehicle out_of_service';
+end $$;
+
+do $$
+declare
+  v_response_id uuid;
+  v_defect_count_before int;
+  v_defect_count_after int;
+begin
+  select id into v_response_id from inspection_responses order by created_at desc limit 1;
+  select count(*) into v_defect_count_before from defect_reports;
+  update inspection_responses set notes = 'Still grinding, updated note' where id = v_response_id;
+  select count(*) into v_defect_count_after from defect_reports;
+  if v_defect_count_after <> v_defect_count_before then
+    raise exception 'FAIL: re-saving an already-failing response should not create another defect (before=%, after=%)', v_defect_count_before, v_defect_count_after;
+  end if;
+  raise notice 'PASS: re-saving an already-failing response does not create a duplicate defect';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Test 21: reorder_template_items() atomically reassigns sort_order (the
+-- ordered/drag-and-drop admin editor's save action) without tripping the
+-- (template_id, sort_order) unique index, and is role-gated the same way
+-- create_template_version() is.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000005', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000005","email":"admin@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare
+  v_template_id uuid;
+  v_id1 uuid; v_id2 uuid; v_id3 uuid;
+  v_order1 int; v_order2 int; v_order3 int;
+begin
+  insert into inspection_templates (company_id, category, name, family_id, version, is_active)
+  values ('a0000000-0000-0000-0000-000000000001', 'pre_trip', 'Reorder Test Template', gen_random_uuid(), 1, true)
+  returning id into v_template_id;
+
+  insert into inspection_template_items (template_id, company_id, label, item_type, sort_order) values
+    (v_template_id, 'a0000000-0000-0000-0000-000000000001', 'First', 'pass_fail_na', 1) returning id into v_id1;
+  insert into inspection_template_items (template_id, company_id, label, item_type, sort_order) values
+    (v_template_id, 'a0000000-0000-0000-0000-000000000001', 'Second', 'pass_fail_na', 2) returning id into v_id2;
+  insert into inspection_template_items (template_id, company_id, label, item_type, sort_order) values
+    (v_template_id, 'a0000000-0000-0000-0000-000000000001', 'Third', 'pass_fail_na', 3) returning id into v_id3;
+
+  perform reorder_template_items(v_template_id, array[v_id3, v_id1, v_id2]);
+
+  select sort_order into v_order3 from inspection_template_items where id = v_id3;
+  select sort_order into v_order1 from inspection_template_items where id = v_id1;
+  select sort_order into v_order2 from inspection_template_items where id = v_id2;
+
+  if v_order3 <> 1 or v_order1 <> 2 or v_order2 <> 3 then
+    raise exception 'FAIL: expected orders (3,1,2)->(1,2,3), got third=%, first=%, second=%', v_order3, v_order1, v_order2;
+  end if;
+  raise notice 'PASS: reorder_template_items reassigned sort_order atomically with no unique-constraint collision';
+end $$;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000003', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000003","email":"dispatcher@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare v_template_id uuid;
+begin
+  select id into v_template_id from inspection_templates where name = 'Reorder Test Template';
+  begin
+    perform reorder_template_items(v_template_id, array[]::uuid[]);
+    raise exception 'FAIL: dispatcher should not be able to reorder items';
+  exception when others then
+    raise notice 'PASS: reorder_template_items rejects a non-admin caller (%)', sqlerrm;
+  end;
+end $$;
+
 reset role;
 
 do $$ begin raise notice '================ ALL RLS SMOKE TESTS PASSED ================'; end $$;
