@@ -1,0 +1,193 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * FleetGuard design system
+ * Industrial fleet-management theme: modern, reliable, rugged, high-contrast,
+ * built to be read in a truck cab or in direct sun. Colors favor strong,
+ * saturated, unambiguous hues over pastels; radii stay modest (blocky, not
+ * soft); the type stack is the system UI font stack on purpose — it renders
+ * instantly with zero network dependency, which matters for a PWA that has
+ * to work in the field with poor connectivity.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.5rem;
+
+  /* Base surfaces */
+  --background: oklch(0.98 0.002 260);
+  --foreground: oklch(0.17 0.014 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.17 0.014 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.17 0.014 260);
+
+  /* Brand: steel blue — trustworthy, industrial, never confused with a status color */
+  --primary: oklch(0.4 0.14 254);
+  --primary-foreground: oklch(0.98 0.005 260);
+  --primary-hover: oklch(0.35 0.14 254);
+
+  --secondary: oklch(0.94 0.006 260);
+  --secondary-foreground: oklch(0.22 0.014 260);
+
+  --muted: oklch(0.94 0.006 260);
+  --muted-foreground: oklch(0.46 0.014 260);
+
+  --accent: oklch(0.94 0.006 260);
+  --accent-foreground: oklch(0.22 0.014 260);
+
+  /* Status semantics — kept distinct from brand so "primary action" is never
+     mistaken for "warning" or "danger" */
+  --success: oklch(0.52 0.14 152);
+  --success-foreground: oklch(0.98 0.005 152);
+  --warning: oklch(0.72 0.16 68);
+  --warning-foreground: oklch(0.2 0.03 68);
+  --destructive: oklch(0.52 0.2 25);
+  --destructive-foreground: oklch(0.98 0.005 25);
+  --info: oklch(0.52 0.13 240);
+  --info-foreground: oklch(0.98 0.005 240);
+
+  --border: oklch(0.87 0.006 260);
+  --input: oklch(0.87 0.006 260);
+  --ring: oklch(0.4 0.14 254);
+
+  --sidebar: oklch(0.16 0.018 258);
+  --sidebar-foreground: oklch(0.93 0.006 260);
+  --sidebar-primary: oklch(0.62 0.15 254);
+  --sidebar-primary-foreground: oklch(0.1 0.01 260);
+  --sidebar-accent: oklch(0.24 0.016 258);
+  --sidebar-accent-foreground: oklch(0.93 0.006 260);
+  --sidebar-border: oklch(0.26 0.016 258);
+
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono",
+    monospace;
+}
+
+.dark {
+  --background: oklch(0.15 0.012 260);
+  --foreground: oklch(0.95 0.004 260);
+  --card: oklch(0.19 0.014 260);
+  --card-foreground: oklch(0.95 0.004 260);
+  --popover: oklch(0.19 0.014 260);
+  --popover-foreground: oklch(0.95 0.004 260);
+
+  --primary: oklch(0.66 0.15 254);
+  --primary-foreground: oklch(0.12 0.014 260);
+  --primary-hover: oklch(0.72 0.15 254);
+
+  --secondary: oklch(0.26 0.014 260);
+  --secondary-foreground: oklch(0.95 0.004 260);
+
+  --muted: oklch(0.26 0.014 260);
+  --muted-foreground: oklch(0.68 0.014 260);
+
+  --accent: oklch(0.26 0.014 260);
+  --accent-foreground: oklch(0.95 0.004 260);
+
+  --success: oklch(0.68 0.16 152);
+  --success-foreground: oklch(0.14 0.03 152);
+  --warning: oklch(0.78 0.16 68);
+  --warning-foreground: oklch(0.18 0.03 68);
+  --destructive: oklch(0.64 0.2 25);
+  --destructive-foreground: oklch(0.13 0.02 25);
+  --info: oklch(0.68 0.13 240);
+  --info-foreground: oklch(0.13 0.02 240);
+
+  --border: oklch(0.32 0.016 260);
+  --input: oklch(0.32 0.016 260);
+  --ring: oklch(0.66 0.15 254);
+
+  --sidebar: oklch(0.12 0.012 258);
+  --sidebar-foreground: oklch(0.93 0.006 260);
+  --sidebar-primary: oklch(0.66 0.15 254);
+  --sidebar-primary-foreground: oklch(0.12 0.01 260);
+  --sidebar-accent: oklch(0.2 0.014 258);
+  --sidebar-accent-foreground: oklch(0.93 0.006 260);
+  --sidebar-border: oklch(0.26 0.016 258);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Mobile-first tap target minimum (WCAG 2.5.5 / outdoor glove-friendly) */
+  --spacing-tap: 2.75rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-semibold tracking-tight text-foreground;
+  }
+
+  /* Strong, consistent focus ring everywhere — never rely on hover-only cues */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
