@@ -57,4 +57,11 @@ export const queryKeys = {
   inspectionTemplate: (templateId: string) => ["inspection-template", templateId] as const,
   inspectionTemplateFamily: (familyId: string) => ["inspection-template-family", familyId] as const,
   inspectionTemplateItems: (templateId: string) => ["inspection-template", templateId, "items"] as const,
+  activePreTripTemplate: (companyId: string) => [companyId, "active-pre-trip-template"] as const,
+  vehicleAlerts: (vehicleId: string) => ["vehicle-history", vehicleId, "alerts"] as const,
+  vehicleDamage: (vehicleId: string) => ["vehicle-history", vehicleId, "damage-review"] as const,
+  inProgressInspection: (vehicleId: string, membershipId: string) =>
+    ["in-progress-inspection", vehicleId, membershipId] as const,
+  inspectionResponses: (inspectionId: string) => ["inspection", inspectionId, "responses"] as const,
+  inspectionMedia: (inspectionId: string) => ["inspection", inspectionId, "media"] as const,
 };

@@ -59,7 +59,6 @@ export const router = createBrowserRouter([
         element: <RoleGuard allowedRoles={["driver"]} />,
         children: [
           { index: true, element: <DriverDashboardPage /> },
-          { path: "inspections/pre-trip", element: <PreTripInspectionPage /> },
           { path: "inspections/post-trip", element: <PostTripInspectionPage /> },
           { path: "inspections/:inspectionId", element: <DriverInspectionDetailPage /> },
           { path: "breakdown/new", element: <BreakdownNewPage /> },
@@ -126,6 +125,15 @@ export const router = createBrowserRouter([
         path: "scan-vehicle",
         element: <RoleGuard allowedRoles={["driver", "dispatcher", "supervisor", "company_admin"]} />,
         children: [{ index: true, element: <ScanVehiclePage /> }],
+      },
+      {
+        // Broader than the driver-only "driver" section above: a supervisor
+        // or company_admin must be able to reach this same page to provide
+        // a critical-failure override (see submit_inspection()'s
+        // CRITICAL_FAILURE_BLOCK path) — mirrors the scan-vehicle route.
+        path: "driver/inspections/pre-trip",
+        element: <RoleGuard allowedRoles={["driver", "supervisor", "company_admin"]} />,
+        children: [{ index: true, element: <PreTripInspectionPage /> }],
       },
       {
         path: "platform",

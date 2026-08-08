@@ -14,6 +14,11 @@ delete from inspection_templates
 where company_id is null and category in ('pre_trip', 'post_trip', 'mechanical') and name like 'Standard %';
 
 -- Driver Pre-Trip Inspection --------------------------------------------
+-- The full walk-around checklist the driver pre-trip workflow drives:
+-- exterior, cab, sweeper equipment, fluids/sounds, dashboard & levels
+-- (where "Starting mileage" / "Starting engine hours" / "Fuel level" get
+-- their own dedicated wizard steps but are still real, reviewable checklist
+-- items), and cleanliness/required equipment.
 
 with tpl as (
   insert into inspection_templates (
@@ -36,27 +41,54 @@ insert into inspection_template_items (
 select tpl.id, item.section, item.label, item.instructions, item.item_type::template_item_type, item.sort_order, true,
        item.requires_photo, item.severity::severity_level, item.auto_creates_defect, item.triggers_out_of_service
 from tpl, (values
-  ('Exterior', 'Lights, signals & reflectors', 'Walk around the vehicle and confirm every light and reflector works.', 'pass_fail_na', 1, false, 'medium', false, false),
-  ('Exterior', 'Tires, wheels & lug nuts', 'Check tread depth, inflation, and that no lug nuts are missing.', 'pass_fail_na', 2, false, 'high', false, false),
-  ('Exterior', 'Leaks under the vehicle', 'Look under the vehicle for fresh fluid on the ground before moving it.', 'pass_fail_na', 3, true, 'critical', true, true),
-  ('Cab & Controls', 'Service & parking brakes', 'Test brake pedal feel and confirm the parking brake holds.', 'pass_fail_na', 4, false, 'critical', true, true),
-  ('Cab & Controls', 'Steering & mirrors', null, 'pass_fail_na', 5, false, 'high', false, false),
-  ('Cab & Controls', 'Horn & backup alarm', null, 'pass_fail_na', 6, false, 'medium', false, false),
-  ('Sweeper Equipment', 'Sweeper brooms & gutter brooms', 'Check for excessive wear or missing bristles.', 'pass_fail_na', 7, false, 'medium', false, false),
-  ('Sweeper Equipment', 'Water tank & spray nozzles', null, 'pass_fail_na', 8, false, 'low', false, false),
-  ('Safety Equipment', 'Fire extinguisher & warning triangles', 'Confirm both are present, charged, and not expired.', 'yes_no', 9, false, 'medium', false, false),
-  ('Safety Equipment', 'Current odometer reading', 'Enter the odometer reading shown on the dash.', 'numeric', 10, false, 'low', false, false)
+  -- Exterior
+  ('Exterior', 'Exterior condition', 'Look for new dents, scrapes, or paint damage.', 'pass_fail_na', 1, false, 'low', false, false),
+  ('Exterior', 'Existing body damage', 'Compare against the damage reviewed at the start of this inspection.', 'pass_fail_na', 2, true, 'low', false, false),
+  ('Exterior', 'Windshield', 'Check for cracks, chips, or anything obstructing the driver''s view.', 'pass_fail_na', 3, false, 'high', false, false),
+  ('Exterior', 'Windows', null, 'pass_fail_na', 4, false, 'low', false, false),
+  ('Exterior', 'Mirrors', 'Confirm both mirrors are present, unbroken, and properly adjusted.', 'pass_fail_na', 5, false, 'medium', false, false),
+  ('Exterior', 'Headlights', null, 'pass_fail_na', 6, false, 'high', false, false),
+  ('Exterior', 'Brake lights', null, 'pass_fail_na', 7, false, 'critical', true, true),
+  ('Exterior', 'Turn signals', null, 'pass_fail_na', 8, false, 'high', false, false),
+  ('Exterior', 'Hazard lights', null, 'pass_fail_na', 9, false, 'medium', false, false),
+  ('Exterior', 'Warning lights', 'Confirm the amber warning beacon is working.', 'pass_fail_na', 10, false, 'medium', false, false),
+  ('Exterior', 'Visible tire condition', 'Check tread depth, sidewall damage, and inflation.', 'pass_fail_na', 11, true, 'critical', true, true),
+  ('Exterior', 'Wheels', 'Check for missing or loose lug nuts and visible rim damage.', 'pass_fail_na', 12, false, 'high', false, false),
+  ('Exterior', 'License plate', 'Confirm the plate is present, legible, and current.', 'pass_fail_na', 13, false, 'low', false, false),
+  ('Exterior', 'Backup alarm', null, 'pass_fail_na', 14, false, 'critical', true, false),
+  ('Exterior', 'Horn', null, 'pass_fail_na', 15, false, 'high', false, false),
+  -- Cab
+  ('Cab', 'Seat belt', 'Check for fraying, proper latching, and retraction.', 'pass_fail_na', 16, false, 'critical', true, false),
+  ('Cab', 'Cab condition', 'Seats, gauges, and controls in working order.', 'pass_fail_na', 17, false, 'low', false, false),
+  ('Cab', 'Cameras', 'Confirm all onboard cameras power on and record.', 'pass_fail_na', 18, false, 'medium', false, false),
+  -- Sweeper Equipment
+  ('Sweeper Equipment', 'Sweeper brushes', 'Check bristle wear and attachment.', 'pass_fail_na', 19, false, 'medium', false, false),
+  ('Sweeper Equipment', 'Sweeper hoses', 'Check for cracks, leaks, or loose fittings.', 'pass_fail_na', 20, false, 'medium', true, false),
+  ('Sweeper Equipment', 'Water system', 'Check spray nozzles and tank level.', 'pass_fail_na', 21, false, 'low', false, false),
+  -- Fluids & Sounds
+  ('Fluids & Sounds', 'Visible fluid leaks', 'Look under the vehicle for fresh fluid on the ground before moving it.', 'pass_fail_na', 22, true, 'critical', true, true),
+  ('Fluids & Sounds', 'Unusual sounds', 'Listen for grinding, knocking, or squealing during a brief idle.', 'pass_fail_na', 23, false, 'medium', false, false),
+  -- Dashboard & Levels
+  ('Dashboard & Levels', 'Dashboard indicators', 'Note any illuminated warning or check-engine lights.', 'pass_fail_na', 24, false, 'high', false, false),
+  ('Dashboard & Levels', 'Fuel level', 'Enter the fuel level as a percentage (0-100).', 'numeric', 25, false, 'low', false, false),
+  ('Dashboard & Levels', 'DEF level', 'Enter the DEF level as a percentage (0-100).', 'numeric', 26, false, 'low', false, false),
+  ('Dashboard & Levels', 'Starting mileage', 'Enter the odometer reading shown on the dash.', 'numeric', 27, false, 'low', false, false),
+  ('Dashboard & Levels', 'Starting engine hours', 'Enter the engine hours reading shown on the dash.', 'numeric', 28, false, 'low', false, false),
+  -- Cleanliness & Equipment
+  ('Cleanliness & Equipment', 'Cleanliness', null, 'pass_fail_na', 29, false, 'low', false, false),
+  ('Cleanliness & Equipment', 'Safety equipment', 'Confirm the fire extinguisher and warning triangles are present, charged, and not expired.', 'yes_no', 30, false, 'medium', false, false),
+  ('Cleanliness & Equipment', 'Required equipment', 'Confirm required paperwork, tools, and PPE are on board.', 'pass_fail_na', 31, false, 'medium', false, false)
 ) as item(section, label, instructions, item_type, sort_order, requires_photo, severity, auto_creates_defect, triggers_out_of_service);
 
--- Conditional follow-up: only shown when the parent item fails. Sort order
--- is deliberately past the last top-level item — a conditional item's
--- effective position in the checklist comes from its parent
+-- Conditional follow-up: only shown when "Visible fluid leaks" fails. Sort
+-- order is deliberately past the last top-level item — a conditional
+-- item's effective position in the checklist comes from its parent
 -- (conditional_parent_item_id), not from a slot among the top-level items.
 insert into inspection_template_items (template_id, section, label, instructions, item_type, sort_order, is_required, conditional_parent_item_id, conditional_trigger_value)
-select parent.template_id, 'Exterior', 'Describe the leak location and fluid type', 'Help the mechanic triage before the vehicle is towed in.', 'text', 11, true, parent.id, 'fail'
+select parent.template_id, 'Fluids & Sounds', 'Describe the leak location and fluid type', 'Help the mechanic triage before the vehicle is towed in.', 'text', 32, true, parent.id, 'fail'
 from inspection_template_items parent
 join inspection_templates t on t.id = parent.template_id
-where t.name = 'Driver Pre-Trip Inspection' and t.is_active and parent.label = 'Leaks under the vehicle';
+where t.name = 'Driver Pre-Trip Inspection' and t.is_active and parent.label = 'Visible fluid leaks';
 
 -- Driver Post-Trip Inspection ---------------------------------------------
 

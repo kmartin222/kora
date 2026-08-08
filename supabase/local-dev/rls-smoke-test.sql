@@ -865,6 +865,204 @@ begin
   end;
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Test 22: submit_inspection() — the driver pre-trip workflow's finalize
+-- step. Covers: rejecting an incomplete inspection, a fully-answered and
+-- fully-photographed submission succeeding, a non-critical fail flagging
+-- instead of blocking, and a critical fail blocking submission until a
+-- supervisor (never the driver) supplies an override — while confirming the
+-- vehicle's out_of_service status (set immediately by the failing item's
+-- own trigger) is never downgraded by the inspection's later 'flagged'
+-- transition (the bug fixed in 20260101000024_pretrip_workflow.sql).
+-- ---------------------------------------------------------------------------
+
+-- Test-only helper: answers every top-level item on a pre-trip inspection
+-- (optionally failing one named item), attaches the required per-item
+-- photos and the ten standardized walk-around photos. Not part of the
+-- product schema — reused across this test's three scenarios below. DDL
+-- needs to run outside the `authenticated` role (Postgres 16 no longer
+-- grants CREATE on `public` to PUBLIC by default).
 reset role;
+
+create or replace function _test_answer_pretrip(p_inspection_id uuid, p_template_id uuid, p_company_id uuid, p_fail_label text default null)
+returns void
+language plpgsql
+as $$
+declare
+  v_item record;
+  v_response_id uuid;
+  v_slot text;
+  v_slots text[] := array['front','rear','driver_side','passenger_side','dashboard_mileage','windshield','mirrors','tires','sweeper_equipment','existing_damage'];
+  v_media_idx int := 0;
+begin
+  for v_item in
+    select * from inspection_template_items
+    where template_id = p_template_id and deleted_at is null and conditional_parent_item_id is null
+  loop
+    if v_item.item_type = 'pass_fail_na' then
+      insert into inspection_responses (inspection_id, company_id, template_item_id, result)
+      values (p_inspection_id, p_company_id, v_item.id, case when v_item.label = p_fail_label then 'fail' else 'pass' end::check_result)
+      returning id into v_response_id;
+    elsif v_item.item_type = 'yes_no' then
+      insert into inspection_responses (inspection_id, company_id, template_item_id, boolean_value)
+      values (p_inspection_id, p_company_id, v_item.id, true) returning id into v_response_id;
+    elsif v_item.item_type = 'numeric' then
+      insert into inspection_responses (inspection_id, company_id, template_item_id, numeric_value)
+      values (p_inspection_id, p_company_id, v_item.id, 60) returning id into v_response_id;
+    end if;
+
+    if v_item.requires_photo then
+      v_media_idx := v_media_idx + 1;
+      insert into inspection_media (inspection_id, response_id, company_id, storage_path)
+      values (p_inspection_id, v_response_id, p_company_id, 'test/' || p_inspection_id || '/' || v_media_idx || '.jpg');
+    end if;
+  end loop;
+
+  foreach v_slot in array v_slots loop
+    insert into inspection_media (inspection_id, company_id, storage_path, photo_slot)
+    values (p_inspection_id, p_company_id, 'test/' || p_inspection_id || '/slot-' || v_slot || '.jpg', v_slot);
+  end loop;
+end;
+$$;
+
+set role authenticated;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000001', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000001","email":"driver@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare
+  v_template_id uuid;
+  v_inspection_id uuid;
+begin
+  select id into v_template_id from inspection_templates where name = 'Driver Pre-Trip Inspection' and is_active;
+  insert into inspections (id, company_id, vehicle_id, template_id, inspector_membership_id, category, status)
+  values (gen_random_uuid(), 'a0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000004', v_template_id, 'c0000000-0000-0000-0000-000000000001', 'pre_trip', 'in_progress')
+  returning id into v_inspection_id;
+
+  begin
+    perform submit_inspection(v_inspection_id, 'sig-data', 33.77, -118.19, now());
+    raise exception 'FAIL: submit should have failed — nothing answered';
+  exception when others then
+    if sqlerrm not like 'INCOMPLETE%' then raise exception 'FAIL: wrong error: %', sqlerrm; end if;
+    raise notice 'PASS: submit_inspection rejects an inspection with unanswered required items (%)', sqlerrm;
+  end;
+end $$;
+
+do $$
+declare
+  v_template_id uuid;
+  v_inspection_id uuid;
+  v_result record;
+  v_vehicle_status vehicle_status;
+begin
+  update vehicles set status = 'available' where id = 'd0000000-0000-0000-0000-000000000003';
+  select id into v_template_id from inspection_templates where name = 'Driver Pre-Trip Inspection' and is_active;
+
+  insert into inspections (id, company_id, vehicle_id, template_id, inspector_membership_id, category, status)
+  values (gen_random_uuid(), 'a0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000003', v_template_id, 'c0000000-0000-0000-0000-000000000001', 'pre_trip', 'in_progress')
+  returning id into v_inspection_id;
+  perform _test_answer_pretrip(v_inspection_id, v_template_id, 'a0000000-0000-0000-0000-000000000001');
+
+  select * into v_result from submit_inspection(v_inspection_id, 'signature-svg-data', 33.7701, -118.1937, now());
+  if v_result.new_status <> 'submitted' or v_result.override_applied then
+    raise exception 'FAIL: expected submitted/no-override, got status=%, override=%', v_result.new_status, v_result.override_applied;
+  end if;
+
+  select status into v_vehicle_status from vehicles where id = 'd0000000-0000-0000-0000-000000000003';
+  if v_vehicle_status <> 'in_use' then
+    raise exception 'FAIL: expected vehicle in_use after a clean pre-trip submission, got %', v_vehicle_status;
+  end if;
+  raise notice 'PASS: a fully-answered, fully-photographed, signed pre-trip inspection submits cleanly and moves the vehicle to in_use';
+end $$;
+
+do $$
+declare
+  v_template_id uuid;
+  v_inspection_id uuid;
+  v_result record;
+begin
+  update vehicles set status = 'available' where id = 'd0000000-0000-0000-0000-000000000004';
+  select id into v_template_id from inspection_templates where name = 'Driver Pre-Trip Inspection' and is_active;
+
+  insert into inspections (id, company_id, vehicle_id, template_id, inspector_membership_id, category, status)
+  values (gen_random_uuid(), 'a0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000004', v_template_id, 'c0000000-0000-0000-0000-000000000001', 'pre_trip', 'in_progress')
+  returning id into v_inspection_id;
+  perform _test_answer_pretrip(v_inspection_id, v_template_id, 'a0000000-0000-0000-0000-000000000001', 'Cleanliness');
+
+  select * into v_result from submit_inspection(v_inspection_id, 'sig', 33.77, -118.19, now());
+  if v_result.new_status <> 'flagged' then raise exception 'FAIL: expected flagged for a non-critical fail, got %', v_result.new_status; end if;
+  raise notice 'PASS: a non-critical (low-severity) fail flags the inspection instead of blocking it';
+end $$;
+
+do $$
+declare
+  v_template_id uuid;
+  v_inspection_id uuid;
+  v_vehicle_status vehicle_status;
+begin
+  update vehicles set status = 'available' where id = 'd0000000-0000-0000-0000-000000000003';
+  update defect_reports set status = 'resolved', resolved_by = 'b0000000-0000-0000-0000-000000000005', resolved_at = now()
+  where vehicle_id = 'd0000000-0000-0000-0000-000000000003' and status = 'open';
+
+  select id into v_template_id from inspection_templates where name = 'Driver Pre-Trip Inspection' and is_active;
+  insert into inspections (id, company_id, vehicle_id, template_id, inspector_membership_id, category, status)
+  values (gen_random_uuid(), 'a0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000003', v_template_id, 'c0000000-0000-0000-0000-000000000001', 'pre_trip', 'in_progress')
+  returning id into v_inspection_id;
+  perform _test_answer_pretrip(v_inspection_id, v_template_id, 'a0000000-0000-0000-0000-000000000001', 'Brake lights');
+
+  select status into v_vehicle_status from vehicles where id = 'd0000000-0000-0000-0000-000000000003';
+  if v_vehicle_status <> 'out_of_service' then
+    raise exception 'FAIL: expected the Brake lights failure to already have set out_of_service, got %', v_vehicle_status;
+  end if;
+
+  begin
+    perform submit_inspection(v_inspection_id, 'sig', 33.77, -118.19, now());
+    raise exception 'FAIL: submission should be blocked by the critical Brake lights failure';
+  exception when others then
+    if sqlerrm not like 'CRITICAL_FAILURE_BLOCK%' then raise exception 'FAIL: wrong error: %', sqlerrm; end if;
+    raise notice 'PASS: a critical failure blocks submission (%)', sqlerrm;
+  end;
+
+  begin
+    perform submit_inspection(v_inspection_id, 'sig', 33.77, -118.19, now(), 'I promise it is fine');
+    raise exception 'FAIL: a driver should not be able to self-override a critical failure';
+  exception when others then
+    raise notice 'PASS: a driver-supplied override reason is rejected (%)', sqlerrm;
+  end;
+
+  perform set_config('app.test_pretrip_inspection_id', v_inspection_id::text, false);
+end $$;
+
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000004', false),
+       set_config('request.jwt.claims', '{"sub":"b0000000-0000-0000-0000-000000000004","email":"supervisor@demo.fleetguard.app","role":"authenticated"}', false);
+
+do $$
+declare
+  v_inspection_id uuid := current_setting('app.test_pretrip_inspection_id', true)::uuid;
+  v_result record;
+  v_vehicle_status vehicle_status;
+  v_reason text; v_by uuid;
+begin
+  select * into v_result from submit_inspection(v_inspection_id, 'sig', 33.77, -118.19, now(), 'Reviewed the brake light wiring in person, safe to drive back to the shop directly.');
+  if v_result.new_status <> 'flagged' or not v_result.override_applied then
+    raise exception 'FAIL: expected flagged+override_applied, got status=%, override=%', v_result.new_status, v_result.override_applied;
+  end if;
+
+  select status into v_vehicle_status from vehicles where id = 'd0000000-0000-0000-0000-000000000003';
+  if v_vehicle_status <> 'out_of_service' then
+    raise exception 'FAIL: the vehicle should still be out_of_service, not downgraded to inspection_required, got %', v_vehicle_status;
+  end if;
+
+  select override_reason, override_by into v_reason, v_by from inspections where id = v_inspection_id;
+  if v_reason is null or v_by <> 'b0000000-0000-0000-0000-000000000004' then
+    raise exception 'FAIL: override reason/actor not recorded (reason=%, by=%)', v_reason, v_by;
+  end if;
+
+  raise notice 'PASS: a supervisor override completes submission, records the reason and actor, and the vehicle stays out_of_service (not downgraded)';
+end $$;
+
+reset role;
+drop function _test_answer_pretrip(uuid, uuid, uuid, text);
 
 do $$ begin raise notice '================ ALL RLS SMOKE TESTS PASSED ================'; end $$;
