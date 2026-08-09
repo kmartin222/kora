@@ -6,7 +6,10 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // server/ is a separate Node.js project with its own package.json and
+  // conventions (CommonJS-free ESM, no React) — not part of this frontend
+  // eslint setup.
+  globalIgnores(['dist', 'server/**']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -17,6 +20,18 @@ export default defineConfig([
     ],
     languageOptions: {
       globals: globals.browser,
+    },
+  },
+  {
+    // New feature code (the Node/Express/MongoDB stack migration) is plain
+    // JS/JSX — same React rules as the TSX files, no TypeScript project.
+    files: ['src/**/*.{js,jsx}'],
+    extends: [js.configs.recommended, reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
+    languageOptions: {
+      globals: globals.browser,
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
   {

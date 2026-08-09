@@ -12,10 +12,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCompanyLocations } from "@/features/users/hooks/use-employees";
 import { toVehicleInput } from "@/features/vehicles/api/vehicles";
+import { ReleaseStatusCards } from "@/features/mechanic-inspection/components/release-status-cards";
+import { VehicleTimelineTab } from "@/features/mechanic-inspection/components/vehicle-timeline-tab";
 import {
   AssignmentHistoryTab,
   DamageHistoryTab,
-  InspectionHistoryTab,
   MaintenanceHistoryTab,
   StatusHistoryTab,
   TripHistoryTab,
@@ -196,6 +197,8 @@ function VehicleDetailPage() {
         />
       )}
 
+      <ReleaseStatusCards vehicleId={vehicleId} />
+
       <div className="grid gap-4 lg:grid-cols-2">
         <VehicleStatusControls companyId={companyId} vehicleId={vehicleId} currentStatus={vehicle.status} />
         <VehicleQrCard vehicleId={vehicleId} unitNumber={vehicle.unit_number} canManage={canManageQr} />
@@ -219,7 +222,7 @@ function VehicleDetailPage() {
               <StatusHistoryTab vehicleId={vehicleId} />
             </TabsContent>
             <TabsContent value="inspections">
-              <InspectionHistoryTab vehicleId={vehicleId} />
+              <VehicleTimelineTab vehicleId={vehicleId} />
             </TabsContent>
             <TabsContent value="maintenance">
               <MaintenanceHistoryTab vehicleId={vehicleId} />

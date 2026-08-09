@@ -35,9 +35,22 @@ import {
 import { collectFailingItems, findItemByLabel, groupChecklistSections } from "@/features/pretrip/lib/utils";
 import { isCriticalFailureBlock, type SaveResponseInput, type SubmitInspectionResult } from "@/features/pretrip/api/pretrip";
 import { useMyOpenAssignment, useVehicleDetail, useVehicleSearch } from "@/features/vehicles/hooks/use-vehicles";
+import { setDriverPreTripStatus } from "@/features/mechanic-inspection/api/mechanicInspectionApi";
 import { getCurrentPositionSafe } from "@/lib/geolocation";
+import { useBackendAuth } from "@/lib/api/backendAuth";
 import { displayName } from "@/lib/format";
 import type { Inspection, InspectionResponse } from "@/types/database";
+
+/** Postgres inspection status -> the new backend's separate
+ * driverPreTripStatus vocabulary (see server/src/constants/statuses.js).
+ * submit_inspection() only ever produces "submitted" or "flagged" — a
+ * critical failure either blocks submission outright or gets a recorded
+ * supervisor override before it can reach "flagged", so "failed" is never
+ * reachable from this specific call site. */
+function toDriverPreTripStatus(newStatus: SubmitInspectionResult["new_status"], overrideApplied: boolean): "passed" | "completed_with_defects" | "override_required" {
+  if (newStatus === "submitted") return "passed";
+  return overrideApplied ? "override_required" : "completed_with_defects";
+}
 
 type Phase =
   | "vehicle_confirm"
@@ -80,6 +93,7 @@ function PreTripInspectionPage() {
   const { role, membership, profile, companyId } = useAuth();
   const isDriver = role === "driver";
   const canOverride = role === "supervisor" || role === "company_admin";
+  const backendAuth = useBackendAuth();
 
   // --- Vehicle resolution -------------------------------------------------
   const { data: assignment, isLoading: assignmentLoading } = useMyOpenAssignment(isDriver ? (membership?.id ?? null) : null);
@@ -272,6 +286,18 @@ function PreTripInspectionPage() {
       setIsCriticalBlock(false);
       setSubmitResult(result);
       setPhase("success");
+
+      // Best-effort sync into the new backend's separate driver-pretrip
+      // status system, so its final-release calculation reflects this
+      // result — never blocks the driver's success screen if it fails.
+      if (backendAuth.ready && vehicle) {
+        setDriverPreTripStatus(vehicle.id, {
+          status: toDriverPreTripStatus(result.new_status, result.override_applied),
+          driverInspectionId: inspection.id,
+        }).catch((syncErr: unknown) => {
+          console.warn("Couldn't sync driver pre-trip status to the release-status system", syncErr);
+        });
+      }
     } catch (err) {
       if (isCriticalFailureBlock(err)) {
         setIsCriticalBlock(true);

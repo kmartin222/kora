@@ -8,6 +8,12 @@
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,
 
+    /* New feature code is plain JS/JSX per the Node/Express/MongoDB stack
+       migration — allowJs lets .tsx/.ts files import them; checkJs stays
+       off so plain JS isn't held to TS's strict checking. */
+    "allowJs": true,
+    "checkJs": false,
+
     /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
